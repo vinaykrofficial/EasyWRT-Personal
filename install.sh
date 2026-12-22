@@ -2,7 +2,7 @@
 # Run over SSH on persistent OpenWrt. No firmware or board changes.
 set -eu
 
-version=1.1.0-r17
+version=1.1.0-r18
 if [ "${1:-}" = --version ]; then
     echo "$version"
     exit 0
@@ -98,12 +98,12 @@ install_easywrt() {
         if [ "$pm" = apk ]; then
             old=false
             for release in 1.0.0-r1 1.0.0-r2 1.0.0-r3 1.1.0-r1 1.1.0-r2 1.1.0-r3 1.1.0-r4 1.1.0-r5 \
-                1.1.0-r6 1.1.0-r7 1.1.0-r8 1.1.0-r9 1.1.0-r10 1.1.0-r11 1.1.0-r12 1.1.0-r13 1.1.0-r14 1.1.0-r15 1.1.0-r16; do
+                1.1.0-r6 1.1.0-r7 1.1.0-r8 1.1.0-r9 1.1.0-r10 1.1.0-r11 1.1.0-r12 1.1.0-r13 1.1.0-r14 1.1.0-r15 1.1.0-r16 1.1.0-r17; do
                 if installed "luci-theme-easywrt=$release"; then old=true; fi
             done
         else
             old=false
-            if opkg status luci-theme-easywrt | grep -Eq '^Version: (1\.0\.0-r[123]|1\.1\.0-r([1-9]|1[0-6]))$'; then old=true; fi
+            if opkg status luci-theme-easywrt | grep -Eq '^Version: (1\.0\.0-r[123]|1\.1\.0-r([1-9]|1[0-7]))$'; then old=true; fi
         fi
         if [ "$old" = false ]; then
             if [ "${EASYWRT_FULL:-0}" = 1 ] && [ -x /usr/libexec/easywrt-services ]; then
@@ -116,19 +116,19 @@ install_easywrt() {
     fi
     if [ "$pm" = apk ]; then
         file=luci-theme-easywrt-$version.apk
-        digest=1b07d987f09e9b56ab75b34f3b5b7c4850f02f9630bf8dbf91415e9812d1d692
+        digest=816eb0fa3dcb90be78128de9cc8a0d84925ae3a008fe483216bdb2a6ec2e180c
         remove='apk del'
     else
         file=luci-theme-easywrt_${version}_all.ipk
-        digest=2041f22d42091eb84bf8235bec68a5b3f798930951faa4f373e63ed85c1afe79
+        digest=a9c4370f4a09cea9bf3efd9476caf0e90a1aea013e85e3c4fbd7ebbde2bc9865
         remove='opkg remove'
     fi
     dir=$(mktemp -d /tmp/easywrt.XXXXXX) || fail 'Cannot create temporary directory.'
     trap 'rm -rf "$dir"' EXIT
-    if ! wget -T 25 -O "$dir/$file" "https://raw.githubusercontent.com/wpfyorg/EasyWRT/v$version/packages/$file"; then
+    if ! wget -T 25 -O "$dir/$file" "https://raw.githubusercontent.com/vinaykrofficial/EasyWRT-Personal/main/packages/$file"; then
         echo 'EasyWRT: Mirror unavailable, trying GitHub Releases...'
         rm -f "$dir/$file"
-        wget -T 25 -O "$dir/$file" "https://github.com/wpfyorg/EasyWRT/releases/download/v$version/$file" || fail 'Both downloads failed. Use the manual installation instructions.'
+        wget -T 25 -O "$dir/$file" "https://github.com/vinaykrofficial/EasyWRT-Personal/releases/download/v$version/$file" || fail 'Both downloads failed. Use the manual installation instructions.'
     fi
     sum=$(sha256sum "$dir/$file")
     [ "${sum%% *}" = "$digest" ] || fail 'Checksum mismatch. Installation stopped.'

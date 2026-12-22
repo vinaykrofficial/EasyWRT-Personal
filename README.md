@@ -2,49 +2,27 @@
 
 Personal fork of [EasyWRT](https://github.com/wpfyorg/EasyWRT) that builds [adblock-lean-plus](https://github.com/d1-m4ss/adblock-lean-plus) statistics directly into EasyWRT (both the **Dashboard** widget and **Settings → Protection**) using its read-only `luci.adblock-lean` (`status`, `get_stats`) ubus service.
 
-## Install this fork (over SSH on the router)
+## Install or upgrade (over SSH on the router)
 
-Prerequisites: OpenWrt with EasyWRT (`luci-theme-easywrt`) and `adblock-lean-plus` (`luci-app-adblock-lean`) installed.
+Includes `adblock-lean-plus` statistics baked into the `luci-theme-easywrt` **1.1.0-r18** package (APK and IPK). Upgrades existing EasyWRT `1.1.0-r17` (and earlier) automatically.
 
-Run this on your router over SSH. It backs up the original three files, downloads the updated files from this repo, clears the LuCI cache, and reloads `rpcd`:
-
-```sh
-BASE="https://raw.githubusercontent.com/vinaykrofficial/EasyWRT-Personal/main/overlay"
-mkdir -p /root/easywrt-backup
-[ -f /root/easywrt-backup/dashw.js ] || cp /www/luci-static/resources/cortex/dashw.js /root/easywrt-backup/dashw.js
-[ -f /root/easywrt-backup/protection.js ] || cp /www/luci-static/resources/view/cortex/set/protection.js /root/easywrt-backup/protection.js
-[ -f /root/easywrt-backup/easywrt-protection.json ] || cp /usr/share/rpcd/acl.d/easywrt-protection.json /root/easywrt-backup/easywrt-protection.json
-wget -qO /tmp/dashw.js "$BASE/www/luci-static/resources/cortex/dashw.js" && \
-wget -qO /tmp/protection.js "$BASE/www/luci-static/resources/view/cortex/set/protection.js" && \
-wget -qO /tmp/easywrt-protection.json "$BASE/usr/share/rpcd/acl.d/easywrt-protection.json" && \
-mv /tmp/dashw.js /www/luci-static/resources/cortex/dashw.js && \
-mv /tmp/protection.js /www/luci-static/resources/view/cortex/set/protection.js && \
-mv /tmp/easywrt-protection.json /usr/share/rpcd/acl.d/easywrt-protection.json && \
-rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/* && \
-/etc/init.d/rpcd reload
-```
-
-Sign out, hard-refresh LuCI (`Ctrl+Shift+R`), and sign back in. The **adblock-lean-plus** widget appears on the dashboard (and can be toggled or reordered under **Dashboard Widgets**), and **Settings → Protection** shows 24-hour query totals, top blocked domains, top devices, and active blocklists.
-
-## Remove the widget only (restore original EasyWRT files)
-
-Run this on your router over SSH to undo only the `adblock-lean-plus` integration:
+Run this on your router over SSH:
 
 ```sh
-cp /root/easywrt-backup/dashw.js /www/luci-static/resources/cortex/dashw.js && \
-cp /root/easywrt-backup/protection.js /www/luci-static/resources/view/cortex/set/protection.js && \
-cp /root/easywrt-backup/easywrt-protection.json /usr/share/rpcd/acl.d/easywrt-protection.json && \
-rm -rf /root/easywrt-backup /tmp/luci-indexcache* /tmp/luci-modulecache/* && \
-/etc/init.d/rpcd reload
+wget -O /tmp/easywrt-install.sh https://raw.githubusercontent.com/vinaykrofficial/EasyWRT-Personal/main/install.sh && sh /tmp/easywrt-install.sh
 ```
 
-## Remove EasyWRT completely
+Sign out, hard-refresh LuCI (`Ctrl+Shift+R`), and sign back in. The **adblock-lean-plus** widget appears on the dashboard (toggle/reorder under **Dashboard Widgets**), and **Settings → Protection** shows 24-hour query totals, top blocked domains, top devices, and active blocklists.
+
+Requires [adblock-lean-plus](https://github.com/d1-m4ss/adblock-lean-plus) (`luci-app-adblock-lean`) installed on the router for live stats.
+
+## Remove EasyWRT
 
 Run this on your router over SSH (automatically picks `apk` or `opkg`), switches back to Bootstrap, and reloads `rpcd`:
 
 ```sh
 if command -v apk >/dev/null 2>&1; then apk del luci-theme-easywrt; else opkg remove luci-theme-easywrt; fi
-rm -rf /root/easywrt-backup /tmp/luci-indexcache* /tmp/luci-modulecache/*
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/*
 uci set luci.main.mediaurlbase='/luci-static/bootstrap' && uci commit luci
 /etc/init.d/rpcd reload
 ```
