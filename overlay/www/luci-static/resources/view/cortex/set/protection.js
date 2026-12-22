@@ -11,6 +11,8 @@
 'require cortex.ui as cui';
 
 const engine = rpc.declare({ object: 'easywrt.protection', method: 'engine' });
+const ablStatus = rpc.declare({ object: 'luci.adblock-lean', method: 'status', expect: { '': {} } });
+const ablStats = rpc.declare({ object: 'luci.adblock-lean', method: 'get_stats', expect: { '': {} } });
 const toggle = rpc.declare({ object: 'easywrt.protection', method: 'toggle', params: ['enabled'], nobatch: true });
 const pair = rpc.declare({ object: 'easywrt.protection', method: 'pair', params: ['user', 'password'], nobatch: true });
 const unpair = rpc.declare({ object: 'easywrt.protection', method: 'unpair', nobatch: true });
@@ -172,10 +174,82 @@ function overview(state, activity, clients) {
 	];
 }
 
+function adblockLeanOverview(status, stats, clients) {
+	const out = [];
+	const link = (path, text) => E('a', { href: L.url(path), class: 'u-link' }, [text]);
+	if (stats?.stopped) out.push(note(_('Stopped: %s').format(stats.stopped)));
+	if (stats && (stats.mode === 'counts' || stats.mode === 'log')) {
+		const now = Number.isFinite(stats.now) ? stats.now : Math.floor(Date.now() / 1000);
+		const h0 = Math.floor(now / 3600) * 3600, by = {};
+		let queries = 0, blocked = 0;
+		for (const h of stats.hours || []) {
+			by[h[0]] = h;
+			queries += +h[1] || 0;
+			blocked += +h[2] || 0;
+		}
+		const qSeries = [], bSeries = [];
+		for (let t = h0 - 23 * 3600; t <= h0; t += 3600) {
+			const h = by[t];
+			qSeries.push(h ? +h[1] || 0 : 0);
+			bSeries.push(h ? +h[2] || 0 : 0);
+		}
+		out.push(dnsActivity.guardTotals({ queries, blocked, history: { queries: qSeries, blocked: bSeries } }, false));
+		const meta = [stats.since && now - stats.since < 86400 ? _('Since %s').format(new Date(stats.since * 1000).toLocaleTimeString()) : _('Last 24 hours')];
+		if (Number.isFinite(status?.entries) && status.entries > 0)
+			meta.push(_('%s entries').format(status.entries.toLocaleString()));
+		if (stats.local_us != null)
+			meta.push(_('Local answer: %s').format(stats.local_us < 1000 ? `${stats.local_us} µs` : `${(stats.local_us / 1000).toFixed(1)} ms`));
+		out.push(note(meta.join(' · ')));
+		const rankRows = (rows, total, icon, empty, isDevice) => {
+			if (!rows?.length) return [note(empty)];
+			return rows.slice(0, 5).map(row => {
+				const name = isDevice ? (row[1] || row[0]) : row[0];
+				const count = +(isDevice ? row[2] : row[1]) || 0;
+				const device = isDevice && deviceFor(row[0], clients);
+				const percent = dnsActivity.share(count, total);
+				return E('div', { class: 'ew-protection-row' }, [
+					E('span', { class: 'ew-protection-mark' }, [device ? cui.client(device, 20) : cui.icon(icon)]),
+					E('span', {}, [device?.display || name]),
+					E('strong', {}, [count.toLocaleString()]),
+					percent ? E('span', { class: 'ew-share' }, [percent]) : '',
+					percent ? E('span', { class: 'ew-track', 'aria-hidden': 'true' }, [E('span', { style: 'width:' + percent })]) : ''
+				]);
+			});
+		};
+		out.push(E('div', { class: 'ew-protection-grid' }, [
+			set.box(_('Most blocked domains'), null, rankRows(stats.top_blocked, blocked, 'ban', _('No blocked domains yet.'), false)),
+			set.box(_('Top devices'), null, rankRows(stats.top_clients, queries, 'monitor-smartphone', _('No client queries yet.'), true))
+		]));
+	} else {
+		out.push(note(stats?.mode === 'off' || stats?.mode === '' ? _('Statistics are off in adblock-lean-plus.') : _('Statistics unavailable.')));
+	}
+	const listItems = [];
+	if (Number.isFinite(status?.entries) && status.state === 'active')
+		listItems.push(note(_('%s active entries').format(status.entries.toLocaleString()) +
+			(Number.isFinite(status.resources?.blockset_size) && status.resources.blockset_size > 0 ? ' · ' + network.fmtBytes(status.resources.blockset_size * 1024) : '') +
+			(Number.isFinite(status.updated) && status.updated > 0 ? ' · ' + _('Updated %s').format(new Date(status.updated * 1000).toLocaleString()) : '')));
+	for (const list of status?.lists || []) {
+		const counts = [list.size, Number.isFinite(list.lines) ? _('%s lines').format(list.lines.toLocaleString()) : null,
+			Number.isFinite(list.uniq) ? _('%s unique').format(list.uniq.toLocaleString()) : null].filter(Boolean).join(' · ');
+		listItems.push(line(E('div', { class: 'ew-grow' }, [E('strong', {}, [list.name]), note(counts)])));
+	}
+	listItems.push(actions(link('admin/services/adblock-lean/stats', _('Open statistics')),
+		link('admin/services/adblock-lean/overview', _('Open overview'))));
+	out.push(set.box(_('Block lists'), null, listItems));
+	return out;
+}
+
 async function readPanel(args) {
 	const info = await engine().catch(() => null);
 	const state = !info?.profile || (info.profile === 'adguardhome' && info.running !== false) ?
 		await snapshot(...args).catch(() => null) : null;
+	if (info?.profile === 'none' || !info?.profile) {
+		const [status, stats] = await Promise.all([ablStatus().catch(() => null), ablStats().catch(() => null)]);
+		if (status?.installed || stats?.available) {
+			const devices = await network.load(true).catch(() => null);
+			return [state, info, null, devices?.clients, { status, stats }];
+		}
+	}
 	if (typeof state?.protection !== 'boolean' && !lightweight.includes(info?.profile))
 		return [state, info];
 	const [activity, devices] = await Promise.all([dnsActivity.snapshot().catch(() => null), network.load(true).catch(() => null)]);
@@ -287,9 +361,15 @@ return view.extend({
 				note(_('Your OpenWrt password and AdGuard Home password are separate.'))
 			];
 		}
-		function draw(state, info, usage, clients) {
+		function draw(state, info, usage, clients, abl) {
 			message.textContent = '';
 			const fast = lightweight.includes(info?.profile);
+			if (abl && !fast) {
+				const active = abl.status?.state === 'active';
+				const labelText = active ? _('On') : abl.status?.state === 'paused' ? _('Paused') : _('Off');
+				dom.content(header, [E('h2', {}, [_('adblock-lean-plus')]), set.status(active, labelText), button(_('Refresh'), () => refresh())]);
+				return dom.content(body, adblockLeanOverview(abl.status, abl.stats, clients));
+			}
 			const title = fast ? (info.profile === 'adblock-fast' ? _('Ad blocking (adblock-fast)') : info.profile + ' + adblock-fast') : _('AdGuard Home');
 			const enabled = fast ? info.enabled : state?.protection;
 			const quick = [E('h2', {}, [title])];
