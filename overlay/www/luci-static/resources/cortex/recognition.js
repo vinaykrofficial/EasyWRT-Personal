@@ -28,7 +28,7 @@ function identity(c, snapshot) {
 	const maker = alias.vendor || product?.maker || inferred || brands.match(model) ||
 		(id.vendor_source === 'fingerprint' && vendor) || id.brand ||
 		(id.dev_match === 'model' && id.dev_vendor) || d.maker ||
-		brands.match(host || (!alias.name && name)) || vendor || '';
+		brands.match(host) || (!alias.name && brands.match(name)) || vendor || '';
 	const services = (id.services || []).map(s => serviceTypes[s]).filter(Boolean);
 	const result = marks.classify({ mac: local ? '' : c.mac, name: alias.name ? '' : name, host,
 		mdns: { maker: brands.match(maker) || maker, model, services } });

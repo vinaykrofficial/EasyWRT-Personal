@@ -9,6 +9,13 @@
 'require rpc';
 'require fs';
 'require cortex.chart as chart';
+'require cortex.recognition as recognition';
+
+const vendorLabel = (c) => {
+	if (c.vendor && c.vendor !== _('Private')) return c.vendor;
+	const id = recognition.identity(c);
+	return id?.maker || id?.brand || c.vendor || null;
+};
 
 /*
  * Cortex client list: one row per MAC address the router knows about
@@ -48,7 +55,7 @@ const GROUPS = [
 	[ 'conn', _('Connection'), (c) => c.wireless ? _('WiFi') : _('Wired'), [ _('Wired'), _('WiFi') ] ],
 	[ 'net', _('VLANs'), (c) => c.network ],
 	[ 'port', _('Ports'), (c) => c.port ? c.via : null ],
-	[ 'vendor', _('Vendors'), (c) => c.vendor ],
+	[ 'vendor', _('Vendors'), (c) => vendorLabel(c) ],
 	[ 'speed', _('Link Speeds'), (c) => c.wireless ? null : c.tech ],
 	[ 'cfg', _('Configuration'), (c) => c.lease && !(c.lease.expires > 0) ? _('Fixed IP') : _('Default') ]
 ];
@@ -143,7 +150,7 @@ return view.extend({
 		this.table = new cui.Table([
 			{ key: 'online', title: '', cls: 'u-c-dot', fixed: true, phone: true, render: (c) => cui.dot(c.online ? 'ok' : '') },
 			{ key: 'display', w: 142, title: _('Name'), fixed: true, phone: true, action: true, cls: 'u-c-name u-c-client-name', render: (c) => this.nameCell(c) },
-			{ key: 'vendor', w: 82, title: _('Vendor') },
+			{ key: 'vendor', w: 82, title: _('Vendor'), value: vendorLabel, render: vendorLabel },
 			{ key: 'via', w: 118, title: _('Connection') },
 			{ key: 'network', w: 88, title: _('Network') },
 			{ key: 'ssid', w: 88, title: _('WiFi'), value: (c) => c.wireless ? c.wireless.iface.ssid : null },

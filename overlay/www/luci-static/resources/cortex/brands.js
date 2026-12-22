@@ -248,6 +248,8 @@ function find(text) {
 		}
 		const product = words[i].match(/^(iphone|ipad|pixel|galaxy|oneplus|raspi|esp32|shelly)\d/);
 		if (product) return index.get(product[1]);
+		if (/^(s(?:8|9|10|2[0-9])|z(?:flip|fold)\d?|note(?:8|9|10|20))$/.test(words[i])) return index.get('samsung');
+		if (/^(mac|mbp|mba|imac)$/.test(words[i])) return index.get('apple');
 	}
 	return null;
 }

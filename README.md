@@ -4,7 +4,7 @@ Personal fork of [EasyWRT](https://github.com/wpfyorg/EasyWRT) that builds [adbl
 
 ## Install or upgrade (over SSH on the router)
 
-Includes `adblock-lean-plus` statistics baked into the `luci-theme-easywrt` **1.1.0-r18** package (APK and IPK). Upgrades existing EasyWRT `1.1.0-r17` (and earlier) automatically.
+Includes `adblock-lean-plus` statistics and improved client brand/vendor matching baked into the `luci-theme-easywrt` **1.1.0-r19** package (APK and IPK). Upgrades existing EasyWRT `1.1.0-r18` (and earlier) automatically.
 
 Run this on your router over SSH:
 
