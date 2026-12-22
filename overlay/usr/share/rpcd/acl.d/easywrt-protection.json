@@ -1,7 +1,7 @@
 {
   "easywrt-protection": {
     "description": "Inspect and configure local AdGuard Home DNS protection",
-    "read": { "ubus": { "easywrt.protection": ["engine"] } },
+    "read": { "ubus": { "easywrt.protection": ["engine"], "luci.adblock-lean": ["status", "get_stats"] } },
     "write": {
       "ubus": { "easywrt.protection": ["snapshot", "configure", "toggle", "pair", "unpair"] },
       "file": {

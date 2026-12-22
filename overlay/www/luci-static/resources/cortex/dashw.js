@@ -12,15 +12,17 @@
 /*
  * Parts of view/cortex/dashboard.js, kept apart so the view stays small:
  * the widget cards (Top APs | Top Devices | Top Apps; AdGuard Home;
- * Application and WiFi technology rings; active channels; band, TX retries,
- * WiFi connectivity and AP density), the Dashboard Widgets
+ * adblock-lean; Application and WiFi technology rings; active channels; band,
+ * TX retries, WiFi connectivity and AP density), the Dashboard Widgets
  * drawer, the throughput tooltip and the nlbwmon period. draw(v) and
  * customize(v) work on the view: v.snap, v.chanai, v.widgets.
  * Licensed to the public under the Apache License 2.0.
  */
 
-const DEFAULT = [ 'aps', 'clients', 'apps', 'adguard', 'traffic', 'tech', 'channels', 'retries', 'connectivity', 'signal' ];
+const DEFAULT = [ 'aps', 'clients', 'apps', 'adguard', 'adblocklean', 'traffic', 'tech', 'channels', 'retries', 'connectivity', 'signal' ];
 const engine = rpc.declare({ object: 'easywrt.protection', method: 'engine', params: ['summary'] });
+const ablStatus = rpc.declare({ object: 'luci.adblock-lean', method: 'status', expect: { '': {} } });
+const ablStats = rpc.declare({ object: 'luci.adblock-lean', method: 'get_stats', expect: { '': {} } });
 const toggle = rpc.declare({ object: 'easywrt.protection', method: 'toggle', params: ['enabled'] });
 
 function guardMark(home) {
@@ -168,6 +170,20 @@ return baseclass.extend({
 					});
 				}
 				return this.guardCard(v.activity, state, () => this.draw(v));
+			},
+			adblocklean: () => {
+				const state = v.ablState ||= {};
+				if (!state.busy && Date.now() >= (state.next || 0)) {
+					state.busy = true;
+					Promise.all([ ablStatus().catch(() => null), ablStats().catch(() => null) ]).then(([ status, stats ]) => {
+						state.status = status;
+						state.stats = stats;
+						state.next = Date.now() + 60000;
+						state.busy = false;
+						this.draw(v);
+					});
+				}
+				return this.adblockLeanCard(state);
 			},
 			/* Application: traffic per application this period (nlbwmon) */
 			traffic: () => {
@@ -447,9 +463,85 @@ return baseclass.extend({
 		return [...new Set(keys.filter(k => Object.prototype.hasOwnProperty.call(this.names(), k)))];
 	},
 
+	adblockLeanCard(state = {}) {
+		const status = state.status, stats = state.stats;
+		const body = [];
+		const link = (path, label) => E('a', { href: L.url(path) }, [ label ]);
+		const card = () => box(_('adblock-lean-plus'), body, null, 'u-w-half u-dtop ew-guard');
+		if (status === undefined && stats === undefined) {
+			body.push(E('span', {}, [ _('Loading statistics…') ]));
+			return card();
+		}
+		if (status === null && stats === null) {
+			body.push(E('span', {}, [ _('adblock-lean-plus unavailable') ]));
+			return card();
+		}
+		if (status?.installed === false) {
+			body.push(E('span', {}, [ _('adblock-lean-plus is not installed') ]));
+			return card();
+		}
+		if (stats?.stopped) {
+			body.push(E('span', {}, [ _('Stopped: %s').format(stats.stopped) ]),
+				E('div', { class: 'ew-guard-footer' }, [ '', link('admin/services/adblock-lean/stats', _('View details')) ]));
+			return card();
+		}
+		if (stats && (stats.mode === 'counts' || stats.mode === 'log')) {
+			const now = Number.isFinite(stats.now) ? stats.now : Math.floor(Date.now() / 1000);
+			const h0 = Math.floor(now / 3600) * 3600, by = {};
+			let queries = 0, blocked = 0;
+			for (const h of stats.hours || []) {
+				by[h[0]] = h;
+				queries += +h[1] || 0;
+				blocked += +h[2] || 0;
+			}
+			const qSeries = [], bSeries = [];
+			for (let t = h0 - 23 * 3600; t <= h0; t += 3600) {
+				const h = by[t];
+				qSeries.push(h ? +h[1] || 0 : 0);
+				bSeries.push(h ? +h[2] || 0 : 0);
+			}
+			body.push(dnsActivity.guardTotals({ queries, blocked, history: { queries: qSeries, blocked: bSeries } }, false));
+			const notes = [ stats.since && now - stats.since < 86400 ? _('Since %s').format(new Date(stats.since * 1000).toLocaleTimeString()) : _('Last 24 hours') ];
+			if (Number.isFinite(status?.entries) && status.entries > 0)
+				notes.push(_('%s entries').format(status.entries.toLocaleString()));
+			if (stats.local_us != null)
+				notes.push(stats.local_us < 1000 ? `${stats.local_us} µs` : `${(stats.local_us / 1000).toFixed(1)} ms`);
+			body.push(E('div', { class: 'ew-guard-footer' }, [
+				E('small', {}, [ notes.join(' · ') ]),
+				link('admin/services/adblock-lean/stats', _('View details'))
+			]));
+			return card();
+		}
+		if (status?.state === 'active') {
+			const metrics = [
+				[ _('Blocked entries'), Number.isFinite(status.entries) ? status.entries.toLocaleString() : '—', 'ban' ]
+			];
+			const size = status.resources?.blockset_size;
+			if (Number.isFinite(size) && size > 0)
+				metrics.push([ _('List size'), data.fmtBytes(size * 1024), 'chart-column' ]);
+			if (Array.isArray(status.lists))
+				metrics.push([ _('Blocklists'), status.lists.length.toLocaleString(), 'globe' ]);
+			body.push(E('dl', { class: 'ew-guard-stats' }, metrics.map(([ label, value, icon ]) =>
+				E('div', {}, [ E('dt', {}, [ cui.icon(icon), label ]), E('dd', {}, [ value ]) ]))));
+			const off = stats?.mode === 'off' || stats?.mode === '';
+			const note = off ? _('Statistics are off') :
+				Number.isFinite(status.updated) && status.updated > 0 ? _('Updated %s').format(new Date(status.updated * 1000).toLocaleString()) : '';
+			body.push(E('div', { class: 'ew-guard-footer' }, [
+				E('small', {}, [ note ]),
+				link(off ? 'admin/services/adblock-lean/stats' : 'admin/services/adblock-lean/overview', _('View details'))
+			]));
+			return card();
+		}
+		const stateText = status?.state === 'paused' ? _('Paused') :
+			status?.state?.startsWith('busy:') ? _('Busy: %s').format(status.state.slice(5)) : _('Stopped');
+		body.push(E('span', {}, [ stateText ]),
+			E('div', { class: 'ew-guard-footer' }, [ '', link('admin/services/adblock-lean/overview', _('View details')) ]));
+		return card();
+	},
+
 	names() {
 		return { aps: _('Top APs'), clients: _('Top Devices'), apps: _('Top Apps'), retries: _('AP Radio TX Retries'), connectivity: _('WiFi Connectivity'),
-			signal: _('Signal Strength'), channels: _('Active Channels'), tech: _('WiFi Technology'), adguard: _('AdGuard'), traffic: _('Protocols') };
+			signal: _('Signal Strength'), channels: _('Active Channels'), tech: _('WiFi Technology'), adguard: _('AdGuard'), adblocklean: _('adblock-lean-plus'), traffic: _('Protocols') };
 	},
 
 	/* D06: Dashboard Widgets drawer: choose, one Reorder mode (drag the

@@ -1,4 +1,44 @@
-# <img src="overlay/www/luci-static/easywrt/logo.svg" width="36" height="36" align="absmiddle" alt=""> EasyWRT
+# <img src="overlay/www/luci-static/easywrt/logo.svg" width="36" height="36" align="absmiddle" alt=""> EasyWRT-Personal
+
+Personal fork of [EasyWRT](https://github.com/wpfyorg/EasyWRT) that adds a dashboard widget for [adblock-lean-plus](https://github.com/d1-m4ss/adblock-lean-plus) using its read-only `luci.adblock-lean` (`status`, `get_stats`) ubus service.
+
+## Install this fork (overlay)
+
+Prerequisites: OpenWrt with EasyWRT (`luci-theme-easywrt`) and `adblock-lean-plus` (`luci-app-adblock-lean`) installed.
+
+Copy the two changed files from this repo onto your router over SSH (replace `192.168.1.1` with your router's address):
+
+```sh
+scp overlay/www/luci-static/resources/cortex/dashw.js root@192.168.1.1:/www/luci-static/resources/cortex/dashw.js
+scp overlay/usr/share/rpcd/acl.d/easywrt-protection.json root@192.168.1.1:/usr/share/rpcd/acl.d/easywrt-protection.json
+ssh root@192.168.1.1 "rm -f /tmp/luci-indexcache.*.json && /etc/init.d/rpcd reload"
+```
+
+Sign out, hard-refresh LuCI, and sign back in. The **adblock-lean-plus** widget appears on the dashboard and can be toggled or reordered under **Dashboard Widgets**.
+
+## Remove EasyWRT
+
+Over SSH, run the command matching your package manager:
+
+```sh
+apk del luci-theme-easywrt
+# OR
+opkg remove luci-theme-easywrt
+```
+
+Then clear the LuCI cache and reload `rpcd` (and switch back to Bootstrap if LuCI does not load):
+
+```sh
+uci set luci.main.mediaurlbase='/luci-static/bootstrap' && uci commit luci
+rm -f /tmp/luci-indexcache.*.json
+/etc/init.d/rpcd reload
+```
+
+To undo only the `adblock-lean-plus` widget change while keeping EasyWRT, reinstall the upstream `luci-theme-easywrt` package (or restore the original `dashw.js` and `easywrt-protection.json`).
+
+---
+
+## Upstream EasyWRT
 
 EasyWRT is a web interface for OpenWrt. It runs inside LuCI, so you keep your login, permissions and installed apps.
 
