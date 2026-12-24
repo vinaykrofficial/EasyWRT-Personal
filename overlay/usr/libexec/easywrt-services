@@ -15,8 +15,49 @@ start_one() {
     "$script" enable
     "$script" restart 2>/dev/null || echo "EasyWRT: $name not started" >&2
 }
+setup_rrd() {
+    [ -f /etc/config/luci_statistics ] && [ -x /etc/init.d/luci_statistics ] || return 0
+    command -v rrdtool >/dev/null && command -v uci >/dev/null || return 0
+    changed=0
+    if [ "$(uci -q get luci_statistics.collectd_rrdtool.enable || :)" != 1 ]; then
+        uci set luci_statistics.collectd_rrdtool.enable='1'
+        changed=1
+    fi
+    if [ "$(uci -q get luci_statistics.collectd_rrdtool.RRASingle || :)" != 0 ]; then
+        uci set luci_statistics.collectd_rrdtool.RRASingle='0'
+        changed=1
+    fi
+    if [ "$(uci -q get luci_statistics.collectd_interface.enable || :)" != 1 ]; then
+        uci set luci_statistics.collectd_interface.enable='1'
+        uci set luci_statistics.collectd_interface.IgnoreSelected='0'
+        changed=1
+    fi
+    if [ -z "$(uci -q get luci_statistics.collectd_interface.Interfaces || :)" ]; then
+        uci set luci_statistics.collectd_interface.Interfaces='wan'
+        changed=1
+    fi
+    [ "$changed" = 0 ] || uci commit luci_statistics || :
+    rrd_dir=$(uci -q get luci_statistics.collectd_rrdtool.DataDir || echo /tmp/rrd)
+    recreate=0
+    for f in "$rrd_dir"/*/interface-*/if_octets.rrd /tmp/rrd/*/interface-*/if_octets.rrd; do
+        [ -f "$f" ] || continue
+        if ! rrdtool info "$f" 2>/dev/null | grep -q '\.cf = "MAX"'; then
+            rm -f "$f"
+            recreate=1
+        fi
+    done
+    if [ "$changed" = 1 ] || [ "$recreate" = 1 ]; then
+        /etc/init.d/luci_statistics enable || :
+        /etc/init.d/luci_statistics restart 2>/dev/null || echo 'EasyWRT: luci_statistics not restarted' >&2
+        if [ -x /etc/init.d/collectd ]; then
+            /etc/init.d/collectd enable || :
+            /etc/init.d/collectd restart 2>/dev/null || echo 'EasyWRT: collectd not restarted' >&2
+        fi
+    fi
+}
 case "${1:-}" in
     start)
+        setup_rrd || echo 'EasyWRT: RRD setup skipped' >&2
         if [ -x /etc/init.d/easywrt-cloud ]; then
             /etc/init.d/easywrt-cloud enable
             if [ -s /etc/easywrt-cloud/config.json ]; then
