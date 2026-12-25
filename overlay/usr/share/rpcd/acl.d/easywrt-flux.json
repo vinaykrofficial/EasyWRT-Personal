@@ -1,0 +1,44 @@
+{
+	"easywrt-flux": {
+		"description": "Traffic & SQM monitoring (Flux integration): live monitor, speed & uptime, usage history, and SQM",
+		"read": {
+			"ubus": {
+				"flux.monitor": [
+					"status",
+					"downtime_log",
+					"speed_history",
+					"speed_job",
+					"capabilities",
+					"thermal"
+				],
+				"network.device": [ "status" ],
+				"network.interface": [ "dump" ],
+				"rc": [ "list" ]
+			},
+			"file": {
+				"/usr/bin/vnstat": [ "stat" ],
+				"/usr/bin/vnstat --json": [ "exec" ],
+				"/usr/sbin/nlbw -c json -g ip,mac -o rx_bytes": [ "exec" ],
+				"/usr/lib/sqm/run.sh": [ "stat" ],
+				"/var/run/sqm/*": [ "stat" ]
+			},
+			"uci": [ "sqm", "vnstat", "flux" ]
+		},
+		"write": {
+			"ubus": {
+				"flux.monitor": [
+					"probe_now",
+					"run_speedtest",
+					"clear_history"
+				],
+				"rc": [ "init" ]
+			},
+			"file": {
+				"/etc/init.d/sqm restart": [ "exec" ],
+				"/etc/init.d/vnstat enable": [ "exec" ],
+				"/etc/init.d/vnstat restart": [ "exec" ]
+			},
+			"uci": [ "sqm", "vnstat", "flux" ]
+		}
+	}
+}

@@ -20,6 +20,7 @@ const RAIL = [
 	[ 'ports', 'ethernet-port', _('Ports'), 0 ],
 	[ 'airview', 'radio-tower', _('AirView'), 0 ],
 	[ 'insights', 'chart-column', _('Insights'), 0 ],
+	[ 'traffic', 'chart-line', _('Traffic & SQM'), 0 ],
 	[ 'admins', 'users-round', _('Admins'), 0 ],
 	[ 'settings', 'settings', _('Settings'), 1 ],
 	[ 'status/logs', 'scroll-text', _('Logs'), 1 ]
@@ -34,7 +35,7 @@ const RAIL_ALIAS = {
 };
 
 /* Nodes that are not settings pages. */
-const NOT_SETTINGS = { dashboard: 1, topology: 1, devices: 1, clients: 1, ports: 1, insights: 1, logout: 1 };
+const NOT_SETTINGS = { dashboard: 1, topology: 1, devices: 1, clients: 1, ports: 1, insights: 1, traffic: 1, logout: 1 };
 
 /*
  * Settings groups. A page goes to the first group listing its exact path

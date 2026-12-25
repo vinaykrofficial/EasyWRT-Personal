@@ -2,7 +2,7 @@
 # Run over SSH on persistent OpenWrt. No firmware or board changes.
 set -eu
 
-version=1.1.0-r20
+version=1.1.0-r21
 if [ "${1:-}" = --version ]; then
     echo "$version"
     exit 0
@@ -98,12 +98,12 @@ install_easywrt() {
         if [ "$pm" = apk ]; then
             old=false
             for release in 1.0.0-r1 1.0.0-r2 1.0.0-r3 1.1.0-r1 1.1.0-r2 1.1.0-r3 1.1.0-r4 1.1.0-r5 \
-                1.1.0-r6 1.1.0-r7 1.1.0-r8 1.1.0-r9 1.1.0-r10 1.1.0-r11 1.1.0-r12 1.1.0-r13 1.1.0-r14 1.1.0-r15 1.1.0-r16 1.1.0-r17 1.1.0-r18 1.1.0-r19; do
+                1.1.0-r6 1.1.0-r7 1.1.0-r8 1.1.0-r9 1.1.0-r10 1.1.0-r11 1.1.0-r12 1.1.0-r13 1.1.0-r14 1.1.0-r15 1.1.0-r16 1.1.0-r17 1.1.0-r18 1.1.0-r19 1.1.0-r20; do
                 if installed "luci-theme-easywrt=$release"; then old=true; fi
             done
         else
             old=false
-            if opkg status luci-theme-easywrt | grep -Eq '^Version: (1\.0\.0-r[123]|1\.1\.0-r([1-9]|1[0-9]))$'; then old=true; fi
+            if opkg status luci-theme-easywrt | grep -Eq '^Version: (1\.0\.0-r[123]|1\.1\.0-r([1-9]|1[0-9]|20))$'; then old=true; fi
         fi
         if [ "$old" = false ]; then
             if [ "${EASYWRT_FULL:-0}" = 1 ] && [ -x /usr/libexec/easywrt-services ]; then
@@ -116,11 +116,11 @@ install_easywrt() {
     fi
     if [ "$pm" = apk ]; then
         file=luci-theme-easywrt-$version.apk
-        digest=ece1d30afc7c58bef0b3363976c32c0e8a9cc609eab7bad1ff693fceee9cf010
+        digest=6224d106ebfdef722fdfa5baa61b5767e024ee5fc41da24ecd97c969b3610ebf
         remove='apk del'
     else
         file=luci-theme-easywrt_${version}_all.ipk
-        digest=c18e02c09390422744f8e384359da404147a0e4c520a48745b1e43fce9384b30
+        digest=80a2aee68aac49684ac0671a37d6ef36f3758b3ebd349c3b249a75aa801f6157
         remove='opkg remove'
     fi
     dir=$(mktemp -d /tmp/easywrt.XXXXXX) || fail 'Cannot create temporary directory.'

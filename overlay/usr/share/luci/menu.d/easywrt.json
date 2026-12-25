@@ -81,6 +81,20 @@
 			]
 		}
 	},
+	"admin/traffic": {
+		"title": "Traffic & SQM",
+		"order": 6.5,
+		"action": {
+			"type": "view",
+			"path": "cortex/traffic"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-cortex",
+				"easywrt-flux"
+			]
+		}
+	},
 	"admin/status/logs/events": {
 		"title": "Events",
 		"order": 0,
