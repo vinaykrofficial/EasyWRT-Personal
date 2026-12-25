@@ -92,6 +92,13 @@
 				title="{{ _('There is no password set on this router. Set a root password to protect the web interface.') }}"
 				style="width:auto;padding:0 10px;font-size:13px;font-weight:600;text-decoration:none;color:var(--u-orange)">{{ _('Set password') }}</a>
 			{% endif %}{% endif %}
+			<button type="button" id="u-theme" class="u-iconbtn" aria-label="{{ _('Toggle theme') }}" title="{{ _('Toggle theme') }}">
+				<svg class="cx-icon u-theme-sun" aria-hidden="true"><use href="{{ media }}/icons.svg?v={{ cxv }}#i-sun"/></svg>
+				<svg class="cx-icon u-theme-moon" aria-hidden="true"><use href="{{ media }}/icons.svg?v={{ cxv }}#i-moon"/></svg>
+			</button>
+			<a id="u-logout" class="u-iconbtn" href="{{ url('admin/logout') }}" aria-label="{{ _('Log out') }}" title="{{ _('Log out') }}">
+				<svg class="cx-icon" aria-hidden="true"><use href="{{ media }}/icons.svg?v={{ cxv }}#i-log-out"/></svg>
+			</a>
 			<button type="button" id="u-user" class="u-iconbtn" aria-label="{{ _('User menu') }}" aria-haspopup="menu" aria-expanded="false">
 				<svg class="cx-icon" aria-hidden="true"><use href="{{ media }}/icons.svg?v={{ cxv }}#i-circle-user-round"/></svg>
 			</button>

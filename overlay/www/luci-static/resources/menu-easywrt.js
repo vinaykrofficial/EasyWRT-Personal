@@ -178,6 +178,7 @@ return baseclass.extend({
 	bindChrome() {
 		const body = document.body;
 		const user = byId('u-user');
+		const themeBtn = byId('u-theme');
 		const menu = byId('u-usermenu');
 		const scrim = byId('u-scrim');
 		const root = document.documentElement;
@@ -196,6 +197,14 @@ return baseclass.extend({
 			menu?.querySelectorAll('[data-mode]').forEach((b) =>
 				b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') == m)));
 		};
+
+		themeBtn?.addEventListener('click', () => {
+			if (typeof window.cortexSetMode == 'function') {
+				const dark = root.getAttribute('data-darkmode') == 'true';
+				window.cortexSetMode(dark ? 'light' : 'dark');
+				syncMode();
+			}
+		});
 
 		user?.addEventListener('click', (ev) => {
 			ev.stopPropagation();

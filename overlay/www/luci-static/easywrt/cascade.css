@@ -419,6 +419,10 @@ span.u-logo, span.u-login-logo {
 
 .u-iconbtn:hover { color: var(--u-t1); }
 .u-iconbtn .cx-icon { width: 24px; height: 24px; stroke-width: 1.25; }
+#u-theme .u-theme-sun { display: none; }
+:root[data-darkmode="true"] #u-theme .u-theme-sun { display: block; }
+:root[data-darkmode="true"] #u-theme .u-theme-moon { display: none; }
+#u-logout { text-decoration: none; }
 
 /* user menu */
 #u-usermenu {
