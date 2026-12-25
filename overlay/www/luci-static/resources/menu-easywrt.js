@@ -377,7 +377,7 @@ return baseclass.extend({
 
 			q = (q || '').trim().toLowerCase();
 
-			if (native.length)
+			if (native.length && path[1] == 'settings')
 				return list.replaceChildren(...this.nativeNav(groups, native, cur, q, (c) => current = current || c));
 
 			groups.forEach((g) => {
@@ -503,38 +503,6 @@ return baseclass.extend({
 
 			nodes.push(...items);
 		});
-
-		const adv = groups.map((g) => {
-			const shown = g.pages.filter((p) => hit(p.title) || hit(g.title) || hit(_('Advanced (LuCI)')));
-			const isCur = g.pages.some(cur);
-
-			if (!shown.length)
-				return '';
-
-			if (isCur)
-				setCur({ group: { title: `${_('Advanced')} › ${g.title}`, pages: g.pages }, page: g.pages.filter(cur)[0] });
-
-			return E('li', {}, [
-				E('a', { 'class': `u-snav-i${isCur ? ' active' : ''}`, 'href': shown[0].url }, [
-					icon(g.icon), E('span', {}, [ g.title ])
-				]),
-				shown.length > 1 || shown[0].title != g.title ? E('ul', { 'class': 'u-snav-sub' }, shown.map((p) => E('li', {}, E('a', {
-					'class': cur(p) ? 'active' : null, 'href': p.url }, [
-						icon(subIcon(p, g.icon)), E('span', {}, [ p.title ])
-					])))) : ''
-			]);
-		}).filter(Boolean);
-
-		if (adv.length) {
-			if (nodes.length && !nodes[nodes.length - 1].classList.contains('u-snav-sep'))
-				nodes.push(sep());
-
-			nodes.push(E('li', {}, [
-				E('a', { 'class': `u-snav-i${advCur ? ' active' : ''}`, 'href': groups[0].pages[0].url },
-					[ icon('layers'), E('span', {}, [ _('Advanced (LuCI)') ]) ]),
-				E('ul', { 'class': 'u-snav-sub u-snav-adv' }, adv)
-			]));
-		}
 
 		return nodes;
 	},
