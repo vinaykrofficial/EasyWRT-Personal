@@ -50,6 +50,12 @@
 					try { pref ? localStorage.setItem('easywrt.mode', pref) : localStorage.removeItem('easywrt.mode'); } catch (e) {}
 					apply();
 				};
+				window.cortexSetAccent = function(hex) {
+					if (!hex) { root.style.removeProperty('--u-blue'); try { localStorage.removeItem('easywrt.accent'); } catch (e) {} return; }
+					root.style.setProperty('--u-blue', hex);
+					try { localStorage.setItem('easywrt.accent', hex); } catch (e) {}
+				};
+				try { var acc = localStorage.getItem('easywrt.accent'); if (acc) root.style.setProperty('--u-blue', acc); } catch (e) {}
 				if (mq.addEventListener) mq.addEventListener('change', apply);
 				apply();
 			})();
@@ -92,6 +98,9 @@
 				title="{{ _('There is no password set on this router. Set a root password to protect the web interface.') }}"
 				style="width:auto;padding:0 10px;font-size:13px;font-weight:600;text-decoration:none;color:var(--u-orange)">{{ _('Set password') }}</a>
 			{% endif %}{% endif %}
+			<button type="button" id="u-cmdk-btn" class="u-iconbtn" aria-label="{{ _('Quick jump (Ctrl+K)') }}" title="{{ _('Quick jump (Ctrl+K)') }}">
+				<svg class="cx-icon" aria-hidden="true"><use href="{{ media }}/icons.svg?v={{ cxv }}#i-search"/></svg>
+			</button>
 			<button type="button" id="u-theme" class="u-iconbtn" aria-label="{{ _('Toggle theme') }}" title="{{ _('Toggle theme') }}">
 				<svg class="cx-icon u-theme-sun" aria-hidden="true"><use href="{{ media }}/icons.svg?v={{ cxv }}#i-sun"/></svg>
 				<svg class="cx-icon u-theme-moon" aria-hidden="true"><use href="{{ media }}/icons.svg?v={{ cxv }}#i-moon"/></svg>
@@ -112,6 +121,14 @@
 					<button type="button" data-mode="light">{{ _('Light') }}</button>
 					<button type="button" data-mode="dark">{{ _('Dark') }}</button>
 					<button type="button" data-mode="auto">{{ _('System') }}</button>
+				</div>
+				<div class="u-um-label">{{ _('Accent Color') }}</div>
+				<div class="u-accents" role="group" aria-label="{{ _('Accent Color') }}">
+					<button type="button" data-accent="" style="background:#006fff" title="Blue"></button>
+					<button type="button" data-accent="#10b981" style="background:#10b981" title="Emerald"></button>
+					<button type="button" data-accent="#f59e0b" style="background:#f59e0b" title="Amber"></button>
+					<button type="button" data-accent="#f43f5e" style="background:#f43f5e" title="Rose"></button>
+					<button type="button" data-accent="#64748b" style="background:#64748b" title="Slate"></button>
 				</div>
 				{% if (dispatcher.lookup('admin/system/reboot')): %}
 				<a class="u-um-item" role="menuitem" href="{{ url('admin/system/reboot') }}">

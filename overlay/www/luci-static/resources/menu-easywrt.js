@@ -215,12 +215,92 @@ return baseclass.extend({
 
 		menu?.addEventListener('click', (ev) => {
 			const b = ev.target.closest('[data-mode]');
+			const acc = ev.target.closest('[data-accent]');
 
 			ev.stopPropagation();
 
 			if (b && typeof window.cortexSetMode == 'function') {
 				window.cortexSetMode(b.getAttribute('data-mode'));
 				syncMode();
+			}
+			if (acc && typeof window.cortexSetAccent == 'function') {
+				const hex = acc.getAttribute('data-accent');
+				window.cortexSetAccent(hex);
+				menu.querySelectorAll('[data-accent]').forEach((x) =>
+					x.setAttribute('aria-pressed', String(x === acc)));
+			}
+		});
+
+		/* Prefetch hovered navigation links for faster page switching */
+		const prefetched = new Set();
+		document.addEventListener('pointerenter', (ev) => {
+			const a = ev.target?.closest?.('a[href*="/cgi-bin/luci/"]');
+			if (!a || prefetched.has(a.href)) return;
+			prefetched.add(a.href);
+			const link = document.createElement('link');
+			link.rel = 'prefetch';
+			link.href = a.href;
+			document.head.appendChild(link);
+		}, true);
+
+		/* Command palette (Ctrl+K / Cmd+K) */
+		let palette = null, pInput = null, pList = null, pIdx = 0;
+		const collectItems = () => {
+			const seen = new Set(), out = [];
+			document.querySelectorAll('#u-rail a[href], #u-side a[href], #u-usermenu a[href]').forEach((a) => {
+				const href = a.href, label = (a.textContent || a.getAttribute('aria-label') || '').trim();
+				if (!label || !href || seen.has(href)) return;
+				seen.add(href);
+				out.push({ label, href, hint: a.closest('#u-rail') ? _('Main') : a.closest('#u-side') ? _('Settings') : _('Menu') });
+			});
+			return out;
+		};
+		const renderPalette = (q) => {
+			const query = (q || '').trim().toLowerCase();
+			const matches = collectItems().filter((x) => !query || x.label.toLowerCase().includes(query) || x.href.toLowerCase().includes(query)).slice(0, 12);
+			pIdx = Math.min(pIdx, Math.max(0, matches.length - 1));
+			pList.replaceChildren(...matches.map((m, i) => {
+				const a = document.createElement('a');
+				a.className = 'u-cmdk-item' + (i === pIdx ? ' active' : '');
+				a.href = m.href;
+				a.append(document.createTextNode(m.label));
+				const s = document.createElement('small');
+				s.textContent = m.hint;
+				a.append(s);
+				return a;
+			}));
+		};
+		const closePalette = () => { if (palette) palette.hidden = true; };
+		const openPalette = () => {
+			if (!palette) {
+				palette = document.createElement('div');
+				palette.id = 'u-cmdk';
+				palette.hidden = true;
+				palette.innerHTML = '<div class="u-cmdk-box"><input class="u-cmdk-in" type="search" placeholder="Jump to any page or setting…"><div class="u-cmdk-list"></div></div>';
+				document.body.appendChild(palette);
+				pInput = palette.querySelector('.u-cmdk-in');
+				pList = palette.querySelector('.u-cmdk-list');
+				palette.addEventListener('click', (ev) => { if (ev.target === palette) closePalette(); });
+				pInput.addEventListener('input', () => { pIdx = 0; renderPalette(pInput.value); });
+				pInput.addEventListener('keydown', (ev) => {
+					const items = pList.querySelectorAll('.u-cmdk-item');
+					if (ev.key === 'ArrowDown' && items.length) { ev.preventDefault(); pIdx = (pIdx + 1) % items.length; renderPalette(pInput.value); }
+					else if (ev.key === 'ArrowUp' && items.length) { ev.preventDefault(); pIdx = (pIdx - 1 + items.length) % items.length; renderPalette(pInput.value); }
+					else if (ev.key === 'Enter' && items[pIdx]) { ev.preventDefault(); location.href = items[pIdx].href; }
+					else if (ev.key === 'Escape') { closePalette(); }
+				});
+			}
+			pInput.value = '';
+			pIdx = 0;
+			renderPalette('');
+			palette.hidden = false;
+			setTimeout(() => pInput.focus(), 10);
+		};
+		byId('u-cmdk-btn')?.addEventListener('click', openPalette);
+		document.addEventListener('keydown', (ev) => {
+			if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+				ev.preventDefault();
+				if (palette && !palette.hidden) closePalette(); else openPalette();
 			}
 		});
 

@@ -460,6 +460,12 @@ private fun MainShell(
                                 airViewHasScanned = true
                                 airViewScanning = false
                             }
+                        },
+                        onApplyChannel = { radio, ch ->
+                            scope.launch {
+                                client.applyWifiChannel(radio, ch)
+                                manualRefresh()
+                            }
                         }
                     )
                     state.startsWith("tool:") -> {
@@ -505,6 +511,12 @@ private fun MainShell(
                                     client.disconnectWifiClient(cl.mac, ifnames)
                                     manualRefresh()
                                 }
+                            },
+                            onWakeClient = { cl ->
+                                scope.launch { client.wakeOnLan(cl.mac) }
+                            },
+                            onBlockClient = { cl ->
+                                scope.launch { client.blockClientMac(cl.name, cl.mac) }
                             }
                         )
                         NavTab.Traffic -> TrafficScreen(

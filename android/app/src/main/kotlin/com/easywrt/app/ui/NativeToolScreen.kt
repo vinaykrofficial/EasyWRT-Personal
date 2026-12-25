@@ -39,6 +39,8 @@ enum class NativeTool(val title: String) {
     BANDWIDTH("Bandwidth Monitor"),
     SPEEDTEST("Speed Test"),
     BACKUP("Config Backup"),
+    CONSOLE("Router Console"),
+    MODEM("4G / 5G Modem"),
     SQM("SQM QoS"),
     SYSTEM_ADMIN("System & Admin"),
     SOFTWARE("Software & Packages"),
@@ -108,6 +110,7 @@ fun NativeToolScreen(
                     cronDraft = client.readFile("/etc/crontabs/root")
                     ""
                 }
+                NativeTool.MODEM -> client.fetchModemStatus()
                 NativeTool.LOGS -> client.execCommand("/sbin/logread", listOf("-l", "120"))
                 NativeTool.PROCESSES -> client.execCommand("/bin/ps", listOf("w"))
                     .ifBlank { client.execCommand("/bin/ps") }
@@ -207,8 +210,22 @@ fun NativeToolScreen(
                                 OutlinedButton(onClick = { editing = false }) { Text("Cancel") }
                             }
                         } else {
+                            var qrOut by remember { mutableStateOf("") }
                             Spacer(Modifier.height(6.dp))
-                            OutlinedButton(onClick = { editing = true }) { Text("Edit Settings") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { editing = true }) { Text("Edit Settings") }
+                                OutlinedButton(onClick = {
+                                    scope.launch {
+                                        val payload = "WIFI:T:WPA;S:${w.ssid};P:${w.key};;"
+                                        val qr = client.generateQrText(payload)
+                                        qrOut = qr.ifBlank { "$payload\n(Install qrencode for ASCII QR)" }
+                                    }
+                                }) { Text("Share QR") }
+                            }
+                            if (qrOut.isNotBlank()) {
+                                Spacer(Modifier.height(8.dp))
+                                MonoBlock(qrOut)
+                            }
                         }
                     }
                 }
@@ -338,12 +355,37 @@ fun NativeToolScreen(
                             Text("mwan3 is not active or not installed on this router.", color = c.text3, fontSize = 12.sp)
                         } else {
                             snap.mwanIfaces.forEachIndexed { i, m ->
-                                KvRow(
-                                    label = m.name.uppercase(),
-                                    value = listOfNotNull(m.status, m.onlineTracking.ifBlank { null }, if (m.uptimeSec > 0) fmtUptime(m.uptimeSec) else null).joinToString(" · "),
-                                    valueColor = if (m.status == "online") c.green else c.red,
-                                    showDivider = i < snap.mwanIfaces.lastIndex
-                                )
+                                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    KvRow(
+                                        label = m.name.uppercase(),
+                                        value = listOfNotNull(m.status, m.onlineTracking.ifBlank { null }, if (m.uptimeSec > 0) fmtUptime(m.uptimeSec) else null).joinToString(" · "),
+                                        valueColor = if (m.status == "online") c.green else c.red,
+                                        showDivider = false
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                            modifier = Modifier.height(28.dp),
+                                            onClick = {
+                                                scope.launch {
+                                                    statusMsg = client.mwan3Action(m.name, "ifup")
+                                                    onRefreshSnap()
+                                                }
+                                            }
+                                        ) { Text("Force Up", fontSize = 11.sp, color = c.green) }
+                                        OutlinedButton(
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                            modifier = Modifier.height(28.dp),
+                                            onClick = {
+                                                scope.launch {
+                                                    statusMsg = client.mwan3Action(m.name, "ifdown")
+                                                    onRefreshSnap()
+                                                }
+                                            }
+                                        ) { Text("Force Down", fontSize = 11.sp, color = c.red) }
+                                    }
+                                }
+                                if (i < snap.mwanIfaces.lastIndex) HorizontalDivider(color = c.border, thickness = 0.75.dp)
                             }
                         }
                     }
@@ -963,6 +1005,40 @@ fun NativeToolScreen(
                                     ctx.startActivity(Intent.createChooser(intent, "Share Router Backup"))
                                 }
                             ) { Text("Share ${f.name}", fontSize = 12.sp) }
+                        }
+                    }
+                }
+            }
+
+            NativeTool.CONSOLE -> {
+                item {
+                    var cmd by remember { mutableStateOf("uptime && free -m") }
+                    var out by remember { mutableStateOf("") }
+                    var running by remember { mutableStateOf(false) }
+                    SectionCard(title = "Router Shell Console") {
+                        OutlinedTextField(
+                            value = cmd,
+                            onValueChange = { cmd = it },
+                            label = { Text("Command") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            enabled = !running && cmd.isNotBlank(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                            onClick = {
+                                scope.launch {
+                                    running = true
+                                    out = client.runConsoleCommand(cmd.trim())
+                                    running = false
+                                }
+                            }
+                        ) { Text(if (running) "Running…" else "Run Command") }
+                        if (out.isNotBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            MonoBlock(out)
                         }
                     }
                 }

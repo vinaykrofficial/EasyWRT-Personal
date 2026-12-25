@@ -1195,6 +1195,62 @@ class UbusClient(private val config: RouterConfig) {
         }
     }
 
+    suspend fun wakeOnLan(mac: String): String {
+        val out = execCommand("/usr/bin/etherwake", listOf("-b", mac))
+        return out.ifBlank { "Magic packet sent to $mac" }
+    }
+
+    suspend fun blockClientMac(name: String, mac: String): Boolean {
+        val vals = JSONObject()
+            .put("name", "Block-${name.take(18)}")
+            .put("src", "lan")
+            .put("dest", "wan")
+            .put("src_mac", mac)
+            .put("target", "REJECT")
+            .put("enabled", "1")
+        val ok = call("uci", "add", JSONObject().put("config", "firewall").put("type", "rule").put("values", vals)) != null
+        if (ok) {
+            uciCommit("firewall")
+            execCommand("/etc/init.d/firewall", listOf("reload"))
+        }
+        return ok
+    }
+
+    suspend fun applyWifiChannel(radio: String, channel: Int): Boolean {
+        if (radio.isBlank() || channel <= 0) return false
+        val ok = call(
+            "uci", "set",
+            JSONObject().put("config", "wireless").put("section", radio)
+                .put("values", JSONObject().put("channel", channel.toString()))
+        ) != null
+        if (ok) {
+            uciCommit("wireless")
+            call("network", "reload")
+        }
+        return ok
+    }
+
+    suspend fun mwan3Action(iface: String, action: String): String {
+        return execCommand("/sbin/mwan3", listOf(action, iface), readTimeoutMs = 15000)
+            .ifBlank { "Executed mwan3 $action $iface" }
+    }
+
+    suspend fun runConsoleCommand(cmd: String): String {
+        return execCommand("/bin/sh", listOf("-c", "$cmd 2>&1"), readTimeoutMs = 20000)
+            .ifBlank { "(no output)" }
+    }
+
+    suspend fun fetchModemStatus(): String {
+        val mm = execCommand("/bin/sh", listOf("-c", "mmcli -m 0 2>/dev/null || uqmi -d /dev/cdc-wdm0 --get-signal-info 2>/dev/null"), readTimeoutMs = 10000)
+        return mm.ifBlank { "No cellular 4G/5G modem detected on this router." }
+    }
+
+    suspend fun generateQrText(payload: String): String {
+        val safe = payload.replace("'", "'\\''")
+        val qr = execCommand("/bin/sh", listOf("-c", "qrencode -t UTF8 '$safe' 2>/dev/null"), readTimeoutMs = 10000)
+        return qr
+    }
+
     suspend fun runAdblockAction(action: String): String {
         return execCommand("/etc/init.d/adblock-lean", listOf(action), readTimeoutMs = 15000)
     }

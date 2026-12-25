@@ -132,6 +132,8 @@ fun SettingsScreen(
                         MenuEntry("Firewall & Port Forwards", "Manage rules & DNAT forwards", UnifiIcons.Shield, c.red) { onOpenTool(NativeTool.FIREWALL) },
                         MenuEntry("Speed Test", "Router WAN download probe & history", UnifiIcons.Dashboard, c.blue) { onOpenTool(NativeTool.SPEEDTEST) },
                         MenuEntry("Config Backup", "Download .tar.gz archive to phone", UnifiIcons.Refresh, c.green) { onOpenTool(NativeTool.BACKUP) },
+                        MenuEntry("Router Console", "Run quick shell commands", UnifiIcons.Settings, c.amber) { onOpenTool(NativeTool.CONSOLE) },
+                        MenuEntry("4G / 5G Modem", "Cellular signal & carrier info", UnifiIcons.Globe, c.blue) { onOpenTool(NativeTool.MODEM) },
                         MenuEntry("DHCP & DNS Leases", "Active & static reservations", UnifiIcons.Clients, c.blue, "${snap.dhcpLeases.size}") { onOpenTool(NativeTool.DHCP) },
                         MenuEntry("Routing Table", "Live IPv4 routes & gateways", UnifiIcons.Topology, c.blue) { onOpenTool(NativeTool.ROUTING) },
                         MenuEntry("System Log", "Live searchable logread", UnifiIcons.Search, c.text2) { onOpenTool(NativeTool.LOGS) }
@@ -249,7 +251,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "EasyWRT-Personal · v1.1.1",
+                                    text = "EasyWRT-Personal · v1.2.0-beta1",
                                     color = c.text2,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
