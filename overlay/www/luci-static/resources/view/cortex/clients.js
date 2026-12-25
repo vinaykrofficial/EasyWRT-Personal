@@ -213,7 +213,6 @@ return view.extend({
 		this.draw();
 
 		this.ratePrev = new Map();
-		this.ratePrevAt = 0;
 		this.liveRates = new Map();
 		this.rateShown = false;
 		this.pollRates();
@@ -253,30 +252,47 @@ return view.extend({
 				if (j && Array.isArray(j.columns)) {
 					const col = {};
 					j.columns.forEach((c, i) => col[c] = i);
-					const dt = this.ratePrevAt ? (now - this.ratePrevAt) / 1000 : 0;
-					if (!this.ratePrevAt || dt >= 0.5) {
-						this.ratePrevAt = now;
-						const next = new Map();
-						for (const r of j.data || []) {
-							const mac = String(r[col.mac] || '').toUpperCase();
-							if (!mac) continue;
-							const rx = +r[col.rx_bytes] || 0, tx = +r[col.tx_bytes] || 0;
-							const prev = this.ratePrev.get(mac);
-							let down = null, up = null;
-							if (prev && dt > 0 && rx >= prev.rx && tx >= prev.tx) {
-								down = Math.max(0, (rx - prev.rx) * 8 / dt);
-								up = Math.max(0, (tx - prev.tx) * 8 / dt);
+					const next = new Map();
+					let changed = false;
+					for (const r of j.data || []) {
+						const mac = String(r[col.mac] || '').toUpperCase();
+						if (!mac) continue;
+						const rx = +r[col.rx_bytes] || 0, tx = +r[col.tx_bytes] || 0;
+						const prev = this.ratePrev.get(mac);
+						let cur = prev;
+						/* nlbwmon updates its counters in batches (e.g. every 5–30 s).
+						   Only recompute the rate when counters actually change, and divide
+						   by the real time since the last change so there are no spikes or
+						   drops to 0 bps between flushes. */
+						if (!prev || rx < prev.rx || tx < prev.tx) {
+							cur = { t: now, rx, tx, down: null, up: null };
+							changed = true;
+						} else if (rx !== prev.rx || tx !== prev.tx) {
+							const dt = (now - prev.t) / 1000;
+							if (dt >= 0.5) {
+								cur = {
+									t: now, rx, tx,
+									down: Math.max(0, (rx - prev.rx) * 8 / dt),
+									up: Math.max(0, (tx - prev.tx) * 8 / dt)
+								};
+								changed = true;
 							}
-							this.ratePrev.set(mac, { rx, tx });
-							next.set(mac, { rx, tx, down, up, activity: (down != null && up != null) ? down + up : null });
+						} else if ((prev.down > 0 || prev.up > 0) && now - prev.t >= 65000) {
+							cur = { ...prev, down: 0, up: 0 };
+							changed = true;
 						}
+						this.ratePrev.set(mac, cur);
+						const activity = (cur.down != null && cur.up != null) ? cur.down + cur.up : null;
+						next.set(mac, { rx: cur.rx, tx: cur.tx, down: cur.down, up: cur.up, activity });
+					}
+					if (changed || !this.liveRates.size) {
 						this.liveRates = next;
 						this.draw();
 					}
 				}
 			}
 		}
-		window.setTimeout(() => this.pollRates(), 2000);
+		window.setTimeout(() => this.pollRates(), 3000);
 	},
 
 	all() {

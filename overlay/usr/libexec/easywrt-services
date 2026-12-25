@@ -55,9 +55,22 @@ setup_rrd() {
         fi
     fi
 }
+setup_nlbwmon() {
+    [ -f /etc/config/nlbwmon ] && [ -x /etc/init.d/nlbwmon ] || return 0
+    command -v uci >/dev/null || return 0
+    cur=$(uci -q get nlbwmon.@nlbwmon[0].refresh_interval || :)
+    case "$cur" in
+        ''|1[0-9]s|[2-9][0-9]s|[0-9]*m|[0-9]*h)
+            uci set nlbwmon.@nlbwmon[0].refresh_interval='5s'
+            uci commit nlbwmon || :
+            /etc/init.d/nlbwmon restart 2>/dev/null || echo 'EasyWRT: nlbwmon not restarted' >&2
+            ;;
+    esac
+}
 case "${1:-}" in
     start)
         setup_rrd || echo 'EasyWRT: RRD setup skipped' >&2
+        setup_nlbwmon || echo 'EasyWRT: nlbwmon setup skipped' >&2
         if [ -x /etc/init.d/easywrt-cloud ]; then
             /etc/init.d/easywrt-cloud enable
             if [ -s /etc/easywrt-cloud/config.json ]; then
