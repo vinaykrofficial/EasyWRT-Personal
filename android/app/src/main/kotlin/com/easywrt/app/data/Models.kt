@@ -1,6 +1,8 @@
 package com.easywrt.app.data
 
 data class RouterConfig(
+    val id: String = "default",
+    val profileName: String = "Home Router",
     val host: String = "192.168.1.1",
     val username: String = "root",
     val password: String = "",
@@ -190,6 +192,12 @@ data class WireGuardPeer(
     val keepalive: String,
     val rxBytes: Long = 0,
     val txBytes: Long = 0
+)
+
+data class SpeedTestResult(
+    val timeMs: Long,
+    val downMbps: Double,
+    val server: String
 )
 
 data class DashboardSnapshot(

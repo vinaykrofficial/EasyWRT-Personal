@@ -1160,6 +1160,41 @@ class UbusClient(private val config: RouterConfig) {
         return false
     }
 
+    suspend fun disconnectWifiClient(mac: String, ifnames: List<String>): Boolean {
+        var ok = false
+        for (ifn in ifnames.filter { it.isNotBlank() }) {
+            val res = call(
+                "hostapd.$ifn",
+                "del_client",
+                JSONObject().put("addr", mac).put("reason", 5).put("deauth", true).put("ban_time", 5000)
+            )
+            if (res != null) ok = true
+        }
+        return ok
+    }
+
+    suspend fun runSpeedTest(): Result<SpeedTestResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cmd = "curl -o /dev/null -s -w '%{speed_download}' --max-time 12 'https://speed.cloudflare.com/__down?bytes=10000000' 2>/dev/null || echo 0"
+            val out = execCommand("/bin/sh", listOf("-c", cmd), readTimeoutMs = 20000).trim()
+            val bytesPerSec = out.toDoubleOrNull() ?: 0.0
+            if (bytesPerSec <= 0.0) throw IllegalStateException("Router curl speed test failed or curl is missing.")
+            val mbps = (bytesPerSec * 8.0) / 1_000_000.0
+            SpeedTestResult(System.currentTimeMillis(), mbps, "Cloudflare")
+        }
+    }
+
+    suspend fun createConfigBackupBase64(): Result<ByteArray> = withContext(Dispatchers.IO) {
+        runCatching {
+            execCommand("/sbin/sysupgrade", listOf("-b", "/tmp/easywrt-backup.tar.gz"), readTimeoutMs = 20000)
+            val b64 = call("file", "read", JSONObject().put("path", "/tmp/easywrt-backup.tar.gz").put("base64", true), readTimeoutMs = 20000)
+                ?.optString("data").orEmpty()
+            execCommand("/bin/rm", listOf("-f", "/tmp/easywrt-backup.tar.gz"))
+            if (b64.isBlank()) throw IllegalStateException("Could not read backup archive.")
+            android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+        }
+    }
+
     suspend fun runAdblockAction(action: String): String {
         return execCommand("/etc/init.d/adblock-lean", listOf(action), readTimeoutMs = 15000)
     }

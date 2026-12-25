@@ -1,5 +1,6 @@
 package com.easywrt.app.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,15 +10,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.easywrt.app.data.*
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class NativeTool(val title: String) {
     WIRELESS("Wireless"),
@@ -30,6 +37,8 @@ enum class NativeTool(val title: String) {
     FIREWALL("Firewall & Rules"),
     ADBLOCK("adblock-lean-plus"),
     BANDWIDTH("Bandwidth Monitor"),
+    SPEEDTEST("Speed Test"),
+    BACKUP("Config Backup"),
     SQM("SQM QoS"),
     SYSTEM_ADMIN("System & Admin"),
     SOFTWARE("Software & Packages"),
@@ -834,6 +843,126 @@ fun NativeToolScreen(
                                 }
                                 if (idx < sorted.lastIndex) HorizontalDivider(color = c.border, thickness = 0.6.dp)
                             }
+                        }
+                    }
+                }
+            }
+
+            NativeTool.SPEEDTEST -> {
+                item {
+                    val ctx = LocalContext.current
+                    val store = remember { EasyWrtStore(ctx) }
+                    var history by remember { mutableStateOf(store.loadSpeedHistory()) }
+                    var running by remember { mutableStateOf(false) }
+                    var latest by remember { mutableStateOf<SpeedTestResult?>(history.firstOrNull()) }
+                    var err by remember { mutableStateOf<String?>(null) }
+                    val df = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionCard(title = "Router WAN Speed Test") {
+                            Text(
+                                text = latest?.let { String.format(Locale.US, "%.1f Mbps", it.downMbps) } ?: "—",
+                                color = c.blue,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = latest?.let { "Last run ${df.format(Date(it.timeMs))} · ${it.server}" } ?: "Measures download throughput directly from your router.",
+                                color = c.text2,
+                                fontSize = 12.sp
+                            )
+                            if (!err.isNullOrBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(err.orEmpty(), color = c.red, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                enabled = !running,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    scope.launch {
+                                        running = true
+                                        err = null
+                                        val res = client.runSpeedTest()
+                                        running = false
+                                        res.onSuccess {
+                                            store.addSpeedResult(it)
+                                            latest = it
+                                            history = store.loadSpeedHistory()
+                                        }.onFailure { err = it.message }
+                                    }
+                                }
+                            ) {
+                                Text(if (running) "Testing download speed…" else "Run Speed Test")
+                            }
+                        }
+                        if (history.isNotEmpty()) {
+                            SectionCard(title = "History") {
+                                history.forEachIndexed { idx, r ->
+                                    KvRow(df.format(Date(r.timeMs)), String.format(Locale.US, "%.1f Mbps", r.downMbps), c.green, idx < history.lastIndex)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            NativeTool.BACKUP -> {
+                item {
+                    val ctx = LocalContext.current
+                    var busy by remember { mutableStateOf(false) }
+                    var savedPath by remember { mutableStateOf<File?>(null) }
+                    var err by remember { mutableStateOf<String?>(null) }
+                    SectionCard(title = "Router Configuration Backup") {
+                        Text(
+                            "Creates a sysupgrade backup archive (.tar.gz) of your OpenWrt configuration and saves it on your phone.",
+                            color = c.text2,
+                            fontSize = 12.sp
+                        )
+                        if (!err.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(err.orEmpty(), color = c.red, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            enabled = !busy,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                scope.launch {
+                                    busy = true
+                                    err = null
+                                    val res = client.createConfigBackupBase64()
+                                    busy = false
+                                    res.onSuccess { bytes ->
+                                        val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
+                                        val file = File(dir, "easywrt-backup-${System.currentTimeMillis() / 1000}.tar.gz")
+                                        file.writeBytes(bytes)
+                                        savedPath = file
+                                        statusMsg = "Saved backup (${fmtBytes(file.length())})"
+                                    }.onFailure { err = it.message }
+                                }
+                            }
+                        ) {
+                            Text(if (busy) "Creating backup…" else "Download Config Backup")
+                        }
+                        savedPath?.let { f ->
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/gzip"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    ctx.startActivity(Intent.createChooser(intent, "Share Router Backup"))
+                                }
+                            ) { Text("Share ${f.name}", fontSize = 12.sp) }
                         }
                     }
                 }

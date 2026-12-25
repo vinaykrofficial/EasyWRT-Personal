@@ -49,6 +49,10 @@ fun SettingsScreen(
     onToggleWifi: (String, Boolean) -> Unit,
     onOpenAirView: () -> Unit,
     onOpenTool: (NativeTool) -> Unit,
+    appLockEnabled: Boolean = false,
+    onAppLockChange: (Boolean) -> Unit = {},
+    alertsEnabled: Boolean = false,
+    onAlertsChange: (Boolean) -> Unit = {},
     onReboot: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -126,6 +130,8 @@ fun SettingsScreen(
                     val securityEntries = listOf(
                         MenuEntry("adblock-lean-plus", "DNS ad & tracker blocking", UnifiIcons.Shield, if (snap.adblock.running) c.green else c.amber, if (snap.adblock.running) "Active" else "Off") { onOpenTool(NativeTool.ADBLOCK) },
                         MenuEntry("Firewall & Port Forwards", "Manage rules & DNAT forwards", UnifiIcons.Shield, c.red) { onOpenTool(NativeTool.FIREWALL) },
+                        MenuEntry("Speed Test", "Router WAN download probe & history", UnifiIcons.Dashboard, c.blue) { onOpenTool(NativeTool.SPEEDTEST) },
+                        MenuEntry("Config Backup", "Download .tar.gz archive to phone", UnifiIcons.Refresh, c.green) { onOpenTool(NativeTool.BACKUP) },
                         MenuEntry("DHCP & DNS Leases", "Active & static reservations", UnifiIcons.Clients, c.blue, "${snap.dhcpLeases.size}") { onOpenTool(NativeTool.DHCP) },
                         MenuEntry("Routing Table", "Live IPv4 routes & gateways", UnifiIcons.Topology, c.blue) { onOpenTool(NativeTool.ROUTING) },
                         MenuEntry("System Log", "Live searchable logread", UnifiIcons.Search, c.text2) { onOpenTool(NativeTool.LOGS) }
@@ -196,6 +202,42 @@ fun SettingsScreen(
                             }
                         }
                         item {
+                            GroupHeader("App Security & Alerts")
+                            GroupedCard {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                        TintedIcon(UnifiIcons.Shield, c.blue)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column {
+                                            Text("Biometric / PIN App Lock", color = c.text1, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                            Text("Require unlock when opening EasyWRT", color = c.text2, fontSize = 11.sp)
+                                        }
+                                    }
+                                    Switch(checked = appLockEnabled, onCheckedChange = onAppLockChange)
+                                }
+                                HorizontalDivider(color = c.border, thickness = 0.6.dp, modifier = Modifier.padding(start = 60.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                        TintedIcon(UnifiIcons.Power, c.amber)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column {
+                                            Text("Router Alerts", color = c.text1, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                            Text("Notify on WAN drop, new device or high RAM", color = c.text2, fontSize = 11.sp)
+                                        }
+                                    }
+                                    Switch(checked = alertsEnabled, onCheckedChange = onAlertsChange)
+                                }
+                            }
+                        }
+                        item {
                             GroupHeader("App Updates")
                             AppUpdaterCard()
                         }
@@ -207,7 +249,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "EasyWRT-Personal · v1.0.0",
+                                    text = "EasyWRT-Personal · v1.1.0-beta1",
                                     color = c.text2,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
