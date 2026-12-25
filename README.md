@@ -1,126 +1,102 @@
-# <img src="overlay/www/luci-static/easywrt/logo.svg" width="36" height="36" align="absmiddle" alt=""> EasyWRT-Personal
+<div align="center">
 
-Personal fork of [EasyWRT](https://github.com/wpfyorg/EasyWRT) that builds [adblock-lean-plus](https://github.com/d1-m4ss/adblock-lean-plus) statistics directly into EasyWRT (both the **Dashboard** widget and **Settings → Protection**) using its read-only `luci.adblock-lean` (`status`, `get_stats`) ubus service.
+<svg width="84" height="84" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">
+  <rect width="108" height="108" rx="26" fill="#006fff"/>
+  <path d="M28 50 A30 30 0 0 1 80 50" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M36 57 A20 20 0 0 1 72 57" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/>
+  <rect x="32" y="66" width="44" height="16" rx="7" fill="#fff"/>
+  <circle cx="43" cy="74" r="2.5" fill="#006fff"/>
+  <circle cx="51" cy="74" r="2.5" fill="#10b981"/>
+</svg>
 
-## Install or upgrade (over SSH on the router)
+# EasyWRT-Personal
 
-Includes `adblock-lean-plus` statistics, [Flux](https://github.com/ipankajkumar93/flux) **Traffic & SQM** tabs (**Live Monitor**, **Speed & Uptime**, **Usage History**, **SQM**), separate **Settings** and **Advanced (LuCI)** sidebars with UniFi-style icons, live 2s **Client Devices** speeds, improved client brand/vendor matching, and automatic `collectd` / `rrdtool` `MAX` archive setup baked into the `luci-theme-easywrt` **1.1.0-r27** package (APK for OpenWrt stable 25.12 & SNAPSHOT; IPK for OPKG builds). Upgrades existing EasyWRT `1.1.0-r26` (and earlier) automatically.
+**A modern, UniFi-inspired OpenWrt web interface + native Jetpack Compose Android companion app.**
 
-Run this on your router over SSH:
+[![Release](https://img.shields.io/github/v/release/vinaykrofficial/EasyWRT-Personal?label=OpenWrt%20Theme&color=006fff)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/latest)
+[![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-10b981)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.0.0)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
+
+[**Landing Page & Demo**](docs/index.html) · [**Latest Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases) · [**Quick Install**](#install-on-openwrt) · [**Android App**](#android-companion-app)
+
+</div>
+
+---
+
+## Highlights
+
+| Feature | Web UI | Android App |
+| :--- | :---: | :---: |
+| Live `5m` + `1h / 1D / 1W / 1M` Internet & WiFi graphs (Avg & Peak) | Yes | Yes |
+| Speed-scaled animated **Topology** tree | Yes | Yes |
+| **Client Devices** with brand logos & continuous live speeds | Yes | Yes |
+| **adblock-lean-plus** 24h stats, sparklines & controls | Yes | Yes |
+| **Flux Traffic & SQM** live monitor & usage history | Yes | Yes |
+| **AirView** spectrum & channel scan | — | Yes |
+| **MultiWAN (`mwan3`)** automatic status widget | — | Yes |
+| **WireGuard & Tailscale** structured VPN cards | Yes | Yes |
+| **Software & Packages** (`Installed` / `Available` / `Updates`) | Yes | Yes |
+| **Light / Dark / AMOLED** themes & **90/120 Hz** support | Light / Dark | Light / Dark / AMOLED |
+| **In-app GitHub APK Updater** with styled release notes & cleanup | — | Yes |
+
+---
+
+## Web Interface Screenshots
+
+| Animated Topology | Client Devices |
+| :---: | :---: |
+| ![Topology](docs/screenshots/web-topology.jpg) | ![Clients](docs/screenshots/web-clients.jpg) |
+
+| Flux Live Monitor | Usage History |
+| :---: | :---: |
+| ![Flux Live](docs/screenshots/web-flux-live.png) | ![Flux History](docs/screenshots/web-flux-history.jpg) |
+
+---
+
+## Android Companion App Screenshots
+
+| VPN Status | Bandwidth Monitor | Software & Packages |
+| :---: | :---: | :---: |
+| ![VPN](docs/screenshots/app-vpn.jpg) | ![Bandwidth](docs/screenshots/app-bandwidth.jpg) | ![Software](docs/screenshots/app-software.jpg) |
+
+---
+
+## Install on OpenWrt
+
+Works on both **APK** (OpenWrt snapshot / 25+) and **OPKG** (stable) builds over SSH:
 
 ```sh
 wget -O /tmp/easywrt-install.sh https://raw.githubusercontent.com/vinaykrofficial/EasyWRT-Personal/main/install.sh && sh /tmp/easywrt-install.sh
 ```
 
-Sign out, hard-refresh LuCI (`Ctrl+Shift+R`), and sign back in. The **adblock-lean-plus** widget appears on the dashboard (toggle/reorder under **Dashboard Widgets**), and **Settings → Protection** shows 24-hour query totals, top blocked domains, top devices, and active blocklists.
-
-Requires [adblock-lean-plus](https://github.com/d1-m4ss/adblock-lean-plus) (`luci-app-adblock-lean`) installed on the router for live stats.
-
-## Remove EasyWRT
-
-Run this on your router over SSH (automatically picks `apk` or `opkg`), switches back to Bootstrap, and reloads `rpcd`:
+After upgrading, run `easywrt-services start` so `collectd` starts archiving WiFi throughput:
 
 ```sh
-if command -v apk >/dev/null 2>&1; then apk del luci-theme-easywrt; else opkg remove luci-theme-easywrt; fi
-rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/*
-uci set luci.main.mediaurlbase='/luci-static/bootstrap' && uci commit luci
-/etc/init.d/rpcd reload
+/usr/libexec/easywrt-services start
+```
+
+### Remove from OpenWrt
+
+```sh
+# On APK-based OpenWrt:
+apk del luci-theme-easywrt
+
+# On OPKG-based OpenWrt:
+opkg remove luci-theme-easywrt
 ```
 
 ---
 
-## Upstream EasyWRT
+## Android Companion App
 
-EasyWRT is a web interface for OpenWrt. It runs inside LuCI, so you keep your login, permissions and installed apps.
+1. Download **`EasyWRT-Android-v1.0.0.apk`** from [**Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.0.0).
+2. Install on your phone and sign in with your router IP, username, and password (direct OpenWrt `ubus` JSON-RPC — no extra backend required).
+3. Future updates can be checked, downloaded, installed, and cleaned up right from **Settings → App Updates**.
 
-If your connection slows down, check the live graph on the dashboard. Open **Client Devices** and sort by **Download** to see which device is using the bandwidth. **Topology** shows whether it’s on Wi-Fi or plugged into a LAN port.
+---
 
-[Install or upgrade](#install-or-upgrade) · [Download APK or IPK](https://github.com/wpfyorg/EasyWRT/releases/tag/v1.1.0-r17) · [Changelog](CHANGELOG.md) · [Recovery](#help-and-recovery)
+## Credits
 
-![EasyWRT dashboard with live download and upload rates, router health, access points, apps and blocked DNS queries](docs/screens/dashboard.png)
+Built on [wpfyorg/EasyWRT](https://github.com/wpfyorg/EasyWRT), [d1-m4ss/adblock-lean-plus](https://github.com/d1-m4ss/adblock-lean-plus), and [ipankajkumar93/flux](https://github.com/ipankajkumar93/flux).
 
-## Try the demo
-
-[Open the read-only demo](https://easywrt-demo.bricksgenius.com/) to explore a sample network, inspect settings, or simulate a speed test. No router or login is needed. The speed test doesn’t measure your connection.
-
-To run it locally:
-
-```sh
-python3 demo/build.py
-node demo/check.cjs
-python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/demo
-```
-
-Open [localhost:8080](http://localhost:8080). To publish the demo, serve `dist/demo/` as a static site.
-
-## Screenshots
-
-[View all 41 screenshots by feature](docs/screens/README.md)
-
-These are sample networks. The screenshots don’t show real device names or IP addresses. Click an image to open it full size.
-
-| [![Network map showing wired and wireless connections](docs/screens/topology.png)](docs/screens/topology.png) | [![Client list showing connection type, traffic and usage](docs/screens/clients.png)](docs/screens/clients.png) |
-| --- | --- |
-| **Topology** shows the LAN ports and radios your devices use. You can also [add another OpenWrt access point](docs/features.md#access-points). | **Client Devices** lets you filter by network, access point or vendor. [How device identification works](docs/identity.md) |
-| [![Multi-WAN priorities and Ethernet link speeds](docs/screens/internet.png)](docs/screens/internet.png) | [![AdGuard Home protection, DNS totals and filtering controls](docs/screens/protection.png)](docs/screens/protection.png) |
-| **Internet** shows the default WAN. A lower route priority number wins for matching routes in the same table. That alone won’t detect an ISP outage. | **[AdGuard Home](docs/adguard.md)** shows which rule blocked a domain. You can allow it or pause filtering for a saved client. |
-| [![Apps ranked by DNS query count](docs/screens/activity.png)](docs/screens/activity.png) | [![DNS history storage choices and JSON export](docs/screens/storage.png)](docs/screens/storage.png) |
-| **[DNS Activity](docs/features.md#dns-activity)** counts DNS requests. An app can make hundreds of requests in the background without you opening it. | **[Log Storage](docs/storage.md)** keeps counts in memory by default. You can save an hourly copy to internal storage or USB. |
-
-DNS collection is off by default. If you turn it on, EasyWRT reads an existing AdGuard Home or dnsmasq log. You don’t need a cloud account. [Cloudflare uploads](cloudflare/README.md) are optional and send totals only unless you choose to include domain names. Local JSON exports include domain names.
-
-## Will it work on my router?
-
-**1.1.0-r17 is a testing release.** Your router needs to be running OpenWrt already. The installer adds a LuCI package. It won’t flash firmware.
-
-The installer checks for writable storage and [the LuCI packages it needs](docs/installation.md#requirements-and-upgrades). It supports APK and OPKG. Wi-Fi and switch features depend on your hardware.
-
-## Install or upgrade
-
-Back up your settings, set a root password and keep a wired SSH connection open. If the web interface stops loading, you’ll need SSH to [switch back to Bootstrap](#help-and-recovery).
-
-Check free space with `df -h /overlay /tmp`. The core package takes about 2.7 MB unpacked. Apply or revert pending LuCI changes before you start.
-
-The packages are unsigned. The [installer](https://github.com/wpfyorg/EasyWRT/blob/v1.1.0-r17/install.sh) checks the download against the SHA-256 it ships with, so make sure you trust the script before running it as root.
-
-Run this over SSH for a fresh install or an upgrade:
-
-```sh
-wget -O /tmp/easywrt-install.sh https://raw.githubusercontent.com/wpfyorg/EasyWRT/v1.1.0-r17/install.sh && sh /tmp/easywrt-install.sh
-```
-
-Sign out, hard-refresh the router page and sign back in. You should see the EasyWRT dashboard. Your other apps are under **Settings → Advanced (LuCI)**.
-
-If you get `Persistent storage required. Do not install in recovery mode.`, boot into your installed copy of OpenWrt first. If the router can’t reach GitHub, [install the package offline](docs/installation.md#offline-installation-and-recovery).
-
-### The dashboard loads, but the graphs are empty
-
-Live traffic and historical graphs use different data. For history, check **Settings → Management → EasyWRT feature dependencies**. You’ll need collectd recording the right interface and a few samples before the graph fills in.
-
-On a router with limited flash or RAM, install only [the packages you need](docs/features.md#missing-readings-or-controls). To install all the optional monitoring packages instead, run this before the next reboot clears `/tmp`:
-
-```sh
-EASYWRT_FULL=1 sh /tmp/easywrt-install.sh
-```
-
-Some packages start services, including local traffic accounting. If a package isn’t available in your OpenWrt feeds, the core stays installed.
-
-## Help and recovery
-
-If you can’t open LuCI, run these commands over SSH to switch back to Bootstrap:
-
-```sh
-uci set luci.main.mediaurlbase='/luci-static/bootstrap' && uci commit luci
-rm -f /tmp/luci-indexcache.*.json
-/etc/init.d/rpcd reload
-```
-
-[Remove EasyWRT](docs/installation.md#offline-installation-and-recovery) before upgrading firmware. A settings backup doesn’t include installed packages.
-
-If something breaks, [file a router report](https://github.com/wpfyorg/EasyWRT/issues/new?template=router-test.yml). Include the router model, OpenWrt build, EasyWRT version and the exact error. Remove addresses, names and credentials first.
-
-## Contributing and licensing
-
-[How to contribute](CONTRIBUTING.md) · [Build and test](docs/testing.md) · [Original code: GPL-2.0-only](LICENSE.md) · [Third-party notices](THIRD-PARTY.txt)
-
-Device recognition and icons are based on [lookout by Rohit Meshram](https://github.com/TheRohit/lookout), with [Arnab’s changes in PR #76](https://github.com/TheRohit/lookout/pull/76) adapted for EasyWRT.
+> Crafted with care for clean, fast, effortless OpenWrt control. Huge kudos to the developer for building something this sharp and dependable.

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" data-theme="amoled">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EasyWRT-Personal — Modern OpenWrt Web & Android Experience</title>
+  <style>
+    :root {
+      --bg: #f4f5f6; --surface: #ffffff; --alt: #eef0f3; --border: #e3e6ea;
+      --t1: #111827; --t2: #4b5563; --t3: #6b7280;
+      --blue: #006fff; --green: #16a34a; --amber: #f59e0b;
+    }
+    [data-theme="dark"] {
+      --bg: #111315; --surface: #191c20; --alt: #22262b; --border: #2a2f36;
+      --t1: #f3f4f6; --t2: #9ca3af; --t3: #6b7280;
+      --blue: #4d9fff; --green: #10b981;
+    }
+    [data-theme="amoled"] {
+      --bg: #000000; --surface: #0a0a0c; --alt: #141418; --border: #1e1e24;
+      --t1: #ffffff; --t2: #a1a1aa; --t3: #71717a;
+      --blue: #4d9fff; --green: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--t1); line-height: 1.55;
+      transition: background .2s ease, color .2s ease;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; color: var(--t1); text-decoration: none; }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .theme-btn {
+      background: var(--alt); color: var(--t1); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 9px; font-size: 12px; cursor: pointer; font-weight: 500;
+    }
+    .hero { padding: 64px 0 40px; text-align: center; }
+    .hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 14px; }
+    .hero p { color: var(--t2); max-width: 640px; margin: 0 auto 28px; font-size: 1.05rem; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px;
+      border-radius: 11px; font-size: 14px; font-weight: 600; text-decoration: none;
+      border: 1px solid var(--border); color: var(--t1); background: var(--surface);
+    }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+    }
+    section { padding: 30px 0; }
+    section h2 { font-size: 1.45rem; letter-spacing: -0.02em; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .feat h3 { font-size: 15px; margin-bottom: 6px; }
+    .feat p { color: var(--t2); font-size: 13px; }
+    .demo-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13px; }
+    .legend { display: flex; gap: 14px; color: var(--t2); }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+    canvas { width: 100%; height: 180px; display: block; }
+    pre {
+      background: var(--alt); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; overflow-x: auto; font-size: 13px; color: var(--t1);
+    }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .shots img {
+      width: 100%; border-radius: 12px; border: 1px solid var(--border);
+      display: block; background: var(--alt);
+    }
+    .shots figure figcaption { color: var(--t2); font-size: 12px; margin-top: 6px; text-align: center; }
+    .app-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .app-shots img { width: 100%; border-radius: 14px; border: 1px solid var(--border); display: block; }
+    footer {
+      margin-top: 40px; padding: 28px 0 40px; border-top: 1px solid var(--border);
+      text-align: center; color: var(--t3); font-size: 13px;
+    }
+    footer .kudos { color: var(--blue); font-weight: 500; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#">
+        <svg width="28" height="28" viewBox="0 0 108 108" aria-hidden="true">
+          <rect width="108" height="108" rx="26" fill="#006fff"/>
+          <path d="M28 50 A30 30 0 0 1 80 50" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="6" stroke-linecap="round"/>
+          <path d="M36 57 A20 20 0 0 1 72 57" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/>
+          <rect x="32" y="66" width="44" height="16" rx="7" fill="#fff"/>
+          <circle cx="43" cy="74" r="2.5" fill="#006fff"/>
+          <circle cx="51" cy="74" r="2.5" fill="#10b981"/>
+        </svg>
+        EasyWRT-Personal
+      </a>
+      <div class="nav-right">
+        <a class="btn" href="https://github.com/vinaykrofficial/EasyWRT-Personal" style="padding:6px 12px;font-size:12px">GitHub</a>
+        <button class="theme-btn" id="themeBtn" type="button">Theme: AMOLED</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Your OpenWrt router,<br>refined for web &amp; mobile.</h1>
+      <p>A clean UniFi-inspired dashboard theme for OpenWrt paired with a native Jetpack Compose Android app featuring Light, Dark, and AMOLED pure-black modes — zero extra backend needed.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/vinaykrofficial/EasyWRT-Personal/releases/latest">Download Latest Release</a>
+        <a class="btn" href="#install">Router One-Line Install</a>
+        <a class="btn" href="#screenshots">View Screenshots</a>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <div class="demo-head">
+          <strong>Interactive Live Throughput Preview</strong>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--green)"></i>Download <b id="dl">—</b></span>
+            <span><i class="dot" style="background:var(--blue)"></i>Upload <b id="ul">—</b></span>
+          </div>
+        </div>
+        <canvas id="chart"></canvas>
+      </div>
+    </section>
+
+    <section>
+      <h2>Highlights</h2>
+      <div class="grid">
+        <div class="card feat"><h3>Live &amp; Historical Throughput</h3><p>5 min live stream plus 1h, 1D, 1W, and 1M Internet &amp; WiFi graphs with Average and Peak modes persisted to extroot.</p></div>
+        <div class="card feat"><h3>Animated Topology Tree</h3><p>Speed-scaled flowing traffic lines (blue, green, amber) from Internet through Router, Ports, Radios, and Clients.</p></div>
+        <div class="card feat"><h3>AirView Channel Analyzer</h3><p>Live spectrum bars and nearby SSID signal lists across 2.4 GHz and 5 GHz radios.</p></div>
+        <div class="card feat"><h3>adblock-lean-plus Built In</h3><p>24-hour query &amp; blocked sparklines, latency, blocklist counts, and Restart / Pause / Resume / Update actions.</p></div>
+        <div class="card feat"><h3>MultiWAN (mwan3) &amp; SQM</h3><p>Automatic mwan3 tracking card when active plus native SQM QoS speed limit controls.</p></div>
+        <div class="card feat"><h3>Native Android Companion</h3><p>100% native Jetpack Compose UI with AMOLED mode, 90/120 Hz support, VPN cards, Package Manager, and in-app APK updater.</p></div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <h2>Web Interface</h2>
+      <div class="shots">
+        <figure><img src="screenshots/web-topology.jpg" alt="Topology"><figcaption>Animated Topology Tree</figcaption></figure>
+        <figure><img src="screenshots/web-clients.jpg" alt="Clients"><figcaption>Client Devices with Live Speeds &amp; Brands</figcaption></figure>
+        <figure><img src="screenshots/web-flux-live.png" alt="Flux Live"><figcaption>Flux Live Monitor Graph</figcaption></figure>
+        <figure><img src="screenshots/web-flux-history.jpg" alt="Flux History"><figcaption>Usage History Cards &amp; Bars</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Android Companion App</h2>
+      <div class="app-shots">
+        <figure><img src="screenshots/app-vpn.jpg" alt="VPN"><figcaption style="color:var(--t2);font-size:12px;margin-top:6px;text-align:center">WireGuard &amp; Tailscale Status</figcaption></figure>
+        <figure><img src="screenshots/app-bandwidth.jpg" alt="Bandwidth"><figcaption style="color:var(--t2);font-size:12px;margin-top:6px;text-align:center">Bandwidth Monitor</figcaption></figure>
+        <figure><img src="screenshots/app-software.jpg" alt="Software"><figcaption style="color:var(--t2);font-size:12px;margin-top:6px;text-align:center">Software &amp; Packages</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Install on OpenWrt</h2>
+      <div class="card">
+        <p style="color:var(--t2);font-size:13px;margin-bottom:10px">Install or upgrade over SSH (supports both APK and OPKG builds):</p>
+        <pre><code>wget -O /tmp/easywrt-install.sh https://raw.githubusercontent.com/vinaykrofficial/EasyWRT-Personal/main/install.sh && sh /tmp/easywrt-install.sh</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div>EasyWRT-Personal · Built on OpenWrt &amp; Jetpack Compose · Apache-2.0</div>
+      <div class="kudos">Huge kudos to the developer for crafting something this clean, fast, and dependable.</div>
+    </div>
+  </footer>
+
+  <script>
+    const modes = ['amoled', 'dark', 'light'];
+    const labels = { amoled: 'AMOLED', dark: 'Dark', light: 'Light' };
+    const btn = document.getElementById('themeBtn');
+    btn.onclick = () => {
+      const next = modes[(modes.indexOf(document.documentElement.dataset.theme) + 1) % modes.length];
+      document.documentElement.dataset.theme = next;
+      btn.textContent = 'Theme: ' + labels[next];
+    };
+
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+    const N = 40;
+    const dl = Array.from({ length: N }, (_, i) => 18 + Math.sin(i * 0.35) * 10 + Math.random() * 6);
+    const ul = Array.from({ length: N }, (_, i) => 8 + Math.cos(i * 0.28) * 4 + Math.random() * 3);
+    function draw() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const max = Math.max(40, ...dl, ...ul) * 1.15;
+      const border = getComputedStyle(document.documentElement).getPropertyValue('--border');
+      const gCol = getComputedStyle(document.documentElement).getPropertyValue('--green');
+      const bCol = getComputedStyle(document.documentElement).getPropertyValue('--blue');
+      ctx.strokeStyle = border; ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const y = 8 + (h - 16) * (i / 3);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      function line(arr, col) {
+        const pts = arr.map((v, i) => [w * i / (N - 1), 8 + (h - 16) * (1 - v / max)]);
+        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) {
+          const mx = (pts[i - 1][0] + pts[i][0]) / 2;
+          ctx.quadraticCurveTo(pts[i - 1][0], pts[i - 1][1], mx, (pts[i - 1][1] + pts[i][1]) / 2);
+        }
+        ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+        ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.lineTo(w, h - 8); ctx.lineTo(0, h - 8); ctx.closePath();
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, col + '44'); grad.addColorStop(1, col + '05');
+        ctx.fillStyle = grad; ctx.fill();
+      }
+      line(dl, gCol.trim()); line(ul, bCol.trim());
+      document.getElementById('dl').textContent = dl[dl.length - 1].toFixed(1) + ' Mbps';
+      document.getElementById('ul').textContent = ul[ul.length - 1].toFixed(1) + ' Mbps';
+    }
+    setInterval(() => {
+      dl.shift(); dl.push(Math.max(4, dl[dl.length - 1] + (Math.random() - 0.5) * 9));
+      ul.shift(); ul.push(Math.max(2, ul[ul.length - 1] + (Math.random() - 0.5) * 4));
+      draw();
+    }, 1000);
+    window.addEventListener('resize', draw);
+    draw();
+  </script>
+</body>
+</html>
