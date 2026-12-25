@@ -114,6 +114,11 @@ return view.extend({
 		this.livePrev = new Map();
 		this.liveHist = new Map();
 		this.livePrevAt = 0;
+		this.liveDispDown = Array(SAMPLES).fill(0);
+		this.liveDispUp = Array(SAMPLES).fill(0);
+		this.liveHoverIdx = null;
+		this.liveDrawnInit = false;
+		this.liveTweenRaf = 0;
 		this.liveIface = this.wanDev;
 		this.usageSpan = 'days';
 		this.usageEditing = false;
@@ -136,6 +141,7 @@ return view.extend({
 	stopTimers() {
 		if (this.liveTimer) { window.clearTimeout(this.liveTimer); this.liveTimer = null; }
 		if (this.jobTimer) { window.clearTimeout(this.jobTimer); this.jobTimer = null; }
+		if (this.liveTweenRaf) { window.cancelAnimationFrame(this.liveTweenRaf); this.liveTweenRaf = 0; }
 	},
 
 	drawTabs() {
@@ -162,54 +168,66 @@ return view.extend({
 		]));
 		this.liveStatsEl = E('div', { class: 'fx-grid' });
 		this.liveIfacesEl = E('div', { class: 'fx-ifaces' });
-		this.liveChartEl = E('div', { class: 'fx-chart-wrap' });
+		this.liveCanvas = E('canvas', { width: 800, height: 260, 'aria-label': _('Live throughput chart') });
+		this.liveCanvas.addEventListener('mousemove', (ev) => {
+			const rect = this.liveCanvas.getBoundingClientRect();
+			const padL = 52, padR = 12;
+			const rel = (ev.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR);
+			this.liveHoverIdx = Math.max(0, Math.min(SAMPLES - 1, Math.round(rel * (SAMPLES - 1))));
+			this.drawLiveChart();
+		});
+		this.liveCanvas.addEventListener('mouseleave', () => {
+			this.liveHoverIdx = null;
+			this.drawLiveChart();
+		});
+		this.liveChartEl = E('div', { class: 'fx-chart-wrap' }, [this.liveCanvas]);
 		this.liveTableEl = E('div', { class: 'fx-tbl-wrap' });
-		this.liveTip = E('div', { class: 'fx-tip', hidden: '' });
 		this.body.appendChild(this.liveStatsEl);
-		this.body.appendChild(card(_('Throughput'), E('span', { class: 'fx-sub' }, [_('last 60 s · Auto · 1s')]), [
+		this.body.appendChild(card(_('Throughput'), E('div', { class: 'fx-actions' }, [
 			this.liveIfacesEl,
-			E('div', { class: 'fx-legend', style: 'margin:8px 0 4px' }, [
-				E('span', {}, [E('i', { style: 'background:var(--u-green)' }), _('Download')]),
-				E('span', {}, [E('i', { style: 'background:var(--u-blue)' }), _('Upload')])
-			]),
-			this.liveChartEl
-		]));
+			E('span', { class: 'fx-sub' }, [_('last 60 s · Mbps')]),
+			E('span', { class: 'fx-badge ok' }, [_('Auto · 1s')])
+		]), [this.liveChartEl]));
 		this.body.appendChild(card(_('Interfaces'), E('span', { class: 'fx-sub' }, [_('totals since boot')]), [this.liveTableEl]));
+		this.drawLiveChart();
 		this.pollLive();
 	},
 
 	async pollLive() {
 		if (this.tab !== 'live' || !this.root.isConnected) return;
 		if (!document.hidden) {
+			const t0 = performance.now();
 			const res = await callDevStatus().catch(() => null);
-			if (res && typeof res === 'object') this.updateLive(res);
+			const now = (t0 + performance.now()) / 2;
+			if (res && typeof res === 'object') this.updateLive(res, now);
 		}
 		this.liveTimer = window.setTimeout(() => this.pollLive(), 1000);
 	},
 
-	updateLive(status) {
-		const now = Date.now();
-		const dt = this.livePrevAt ? (now - this.livePrevAt) / 1000 : 0;
-		this.livePrevAt = now;
+	updateLive(status, nowTs, instant = false) {
+		const isSample = nowTs != null;
+		const dt = isSample && this.livePrevAt ? (nowTs - this.livePrevAt) / 1000 : 0;
+		if (isSample && this.livePrevAt && dt < 0.35) return;
+		if (isSample) this.livePrevAt = nowTs;
 		const rows = [];
 		for (const [name, info] of Object.entries(status)) {
 			if (name === 'lo' || !info?.statistics) continue;
 			const rx = num(info.statistics.rx_bytes), tx = num(info.statistics.tx_bytes);
 			const prev = this.livePrev.get(name);
 			let down = 0, up = 0;
-			if (prev && dt > 0 && rx >= prev.rx && tx >= prev.tx) {
+			if (isSample && prev && dt > 0 && rx >= prev.rx && tx >= prev.tx) {
 				down = ((rx - prev.rx) * 8) / dt / 1e6;
 				up = ((tx - prev.tx) * 8) / dt / 1e6;
 			}
-			this.livePrev.set(name, { rx, tx });
+			if (isSample) this.livePrev.set(name, { rx, tx });
 			let h = this.liveHist.get(name);
 			if (!h) { h = { down: Array(SAMPLES).fill(0), up: Array(SAMPLES).fill(0), peak: 0 }; this.liveHist.set(name, h); }
-			if (prev) {
+			if (isSample && prev) {
 				h.down = h.down.slice(1).concat(down);
 				h.up = h.up.slice(1).concat(up);
 				h.peak = Math.max(h.peak, down);
 			}
-			rows.push({ name, down, up, total: rx + tx });
+			rows.push({ name, down: h.down[SAMPLES - 1], up: h.up[SAMPLES - 1], total: rx + tx });
 		}
 		rows.sort((a, b) => b.total - a.total);
 		const top = rows.filter((r) => r.total > 0).slice(0, 10);
@@ -226,14 +244,14 @@ return view.extend({
 		]);
 		dom.content(this.liveIfacesEl, top.slice(0, 6).map((r) => E('button', {
 			type: 'button', class: r.name === this.liveIface ? 'on' : '',
-			click: () => { this.liveIface = r.name; this.updateLive(status); }
+			click: () => { this.liveIface = r.name; this.updateLive(status, null, true); }
 		}, [r.name])));
-		this.drawLiveChart(hist);
+		this.animateLive(hist, instant);
 		dom.content(this.liveTableEl, E('table', { class: 'fx-tbl' }, [
 			E('thead', {}, [E('tr', {}, [E('th', {}, [_('Interface')]), E('th', {}, [_('↓ Received')]), E('th', {}, [_('↑ Sent')]), E('th', {}, [_('Total transferred')])])]),
 			E('tbody', {}, top.map((r) => {
 				const dr = fmtMbps(r.down), ur = fmtMbps(r.up);
-				return E('tr', { class: `pick${r.name === this.liveIface ? ' on' : ''}`, click: () => { this.liveIface = r.name; this.updateLive(status); } }, [
+				return E('tr', { class: `pick${r.name === this.liveIface ? ' on' : ''}`, click: () => { this.liveIface = r.name; this.updateLive(status, null, true); } }, [
 					E('td', {}, [r.name]),
 					E('td', { class: 'fx-down' }, [`${dr.val} ${dr.unit}`]),
 					E('td', { class: 'fx-up' }, [`${ur.val} ${ur.unit}`]),
@@ -243,41 +261,140 @@ return view.extend({
 		]));
 	},
 
-	drawLiveChart(h) {
-		const W = 800, H = 220, padL = 46, padR = 10, padT = 10, padB = 22, pw = W - padL - padR, ph = H - padT - padB;
-		const rawMax = Math.max(0.5, ...h.down, ...h.up);
-		const top = rawMax < 5 ? Math.max(1, Math.ceil(rawMax)) : Math.ceil(rawMax / 5) * 5;
-		const x = (i) => padL + (i / (SAMPLES - 1)) * pw;
-		const y = (v) => padT + ph - (Math.min(top, Math.max(0, v)) / top) * ph;
-		const line = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-		const area = (arr) => `${line(arr)} L${x(SAMPLES - 1).toFixed(1)},${(padT + ph).toFixed(1)} L${x(0).toFixed(1)},${(padT + ph).toFixed(1)} Z`;
-		const svg = data.svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
-		for (let i = 0; i <= 4; i++) {
-			const val = (top * i) / 4, yy = y(val);
-			svg.appendChild(data.svgEl('line', { x1: padL, x2: W - padR, y1: yy, y2: yy, stroke: 'var(--u-div)', 'stroke-width': 1 }));
-			const t = data.svgEl('text', { x: padL - 6, y: yy + 4, 'text-anchor': 'end', fill: 'var(--u-t3)', 'font-size': 10 });
-			t.textContent = String(Math.round(val));
-			svg.appendChild(t);
+	animateLive(h, instant) {
+		const hasData = h.down.some((v) => v > 0) || h.up.some((v) => v > 0);
+		if (this.liveTweenRaf) { window.cancelAnimationFrame(this.liveTweenRaf); this.liveTweenRaf = 0; }
+		const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+		if (instant || !this.liveDrawnInit || !hasData || reduced) {
+			this.liveDispDown = h.down.slice();
+			this.liveDispUp = h.up.slice();
+			this.liveDrawnInit = this.liveDrawnInit || hasData;
+			return this.drawLiveChart();
 		}
-		svg.appendChild(data.svgEl('path', { d: area(h.down), fill: 'var(--u-green)', opacity: 0.16 }));
-		svg.appendChild(data.svgEl('path', { d: area(h.up), fill: 'var(--u-blue)', opacity: 0.14 }));
-		svg.appendChild(data.svgEl('path', { d: line(h.down), fill: 'none', stroke: 'var(--u-green)', 'stroke-width': 1.8 }));
-		svg.appendChild(data.svgEl('path', { d: line(h.up), fill: 'none', stroke: 'var(--u-blue)', 'stroke-width': 1.8 }));
-		const t0 = data.svgEl('text', { x: padL, y: H - 6, fill: 'var(--u-t3)', 'font-size': 10 }); t0.textContent = '-60s';
-		const t1 = data.svgEl('text', { x: W - padR, y: H - 6, 'text-anchor': 'end', fill: 'var(--u-t3)', 'font-size': 10 }); t1.textContent = _('now');
-		svg.appendChild(t0); svg.appendChild(t1);
-		svg.addEventListener('mousemove', (ev) => {
-			const rect = svg.getBoundingClientRect();
-			const rel = (ev.clientX - rect.left - (padL / W) * rect.width) / Math.max(1, (pw / W) * rect.width);
-			const idx = Math.max(0, Math.min(SAMPLES - 1, Math.round(rel * (SAMPLES - 1))));
-			const dr = fmtMbps(h.down[idx]), ur = fmtMbps(h.up[idx]);
-			this.liveTip.textContent = `-${SAMPLES - 1 - idx}s  ↓ ${dr.val} ${dr.unit}  ↑ ${ur.val} ${ur.unit}`;
-			this.liveTip.style.left = `${Math.min(rect.width - 150, Math.max(0, ev.clientX - rect.left + 10))}px`;
-			this.liveTip.style.top = `${Math.max(0, ev.clientY - rect.top - 28)}px`;
-			this.liveTip.hidden = false;
-		});
-		svg.addEventListener('mouseleave', () => { this.liveTip.hidden = true; });
-		dom.content(this.liveChartEl, [svg, this.liveTip]);
+		const startD = this.liveDispDown.slice(1).concat(this.liveDispDown[SAMPLES - 1]);
+		const startU = this.liveDispUp.slice(1).concat(this.liveDispUp[SAMPLES - 1]);
+		const t0 = performance.now(), DUR = 420;
+		const step = (now) => {
+			const p = Math.min(1, (now - t0) / DUR);
+			const e = 1 - Math.pow(1 - p, 3);
+			this.liveDispDown = h.down.map((v, i) => startD[i] + (v - startD[i]) * e);
+			this.liveDispUp = h.up.map((v, i) => startU[i] + (v - startU[i]) * e);
+			this.drawLiveChart();
+			this.liveTweenRaf = p < 1 ? window.requestAnimationFrame(step) : 0;
+		};
+		this.liveTweenRaf = window.requestAnimationFrame(step);
+	},
+
+	drawLiveChart() {
+		const canvas = this.liveCanvas;
+		if (!canvas) return;
+		const rect = canvas.getBoundingClientRect();
+		const dpr = Math.min(2, window.devicePixelRatio || 1);
+		const W = Math.max(320, Math.round(rect.width || 800));
+		const H = 260;
+		if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
+			canvas.width = W * dpr;
+			canvas.height = H * dpr;
+		}
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+		const css = (name, fallback) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+		const line = css('--u-div', 'rgba(128,128,128,.22)');
+		const muted = css('--u-t3', '#6b7280');
+		const ink = css('--u-t1', '#111827');
+		const padL = 52, padR = 12, padT = 12, padB = 22;
+		const gw = W - padL - padR, gh = H - padT - padB;
+		ctx.clearRect(0, 0, W, H);
+
+		const down = this.liveDispDown, up = this.liveDispUp;
+		const rawMax = Math.max(0.5, ...down, ...up);
+		const maxV = rawMax < 5 ? Math.max(1, Math.ceil(rawMax)) : Math.ceil(rawMax / 5) * 5;
+		ctx.font = '11.5px system-ui, -apple-system, sans-serif';
+		ctx.textBaseline = 'middle';
+
+		for (let i = 0; i <= 4; i++) {
+			const yy = padT + gh * (i / 4);
+			ctx.strokeStyle = line;
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.moveTo(padL, yy);
+			ctx.lineTo(W - padR, yy);
+			ctx.stroke();
+			ctx.fillStyle = muted;
+			ctx.textAlign = 'right';
+			const v = maxV * (1 - i / 4);
+			ctx.fillText(v < 10 && v % 1 !== 0 ? v.toFixed(1) : String(Math.round(v)), PAD_L_LABEL(padL), yy);
+		}
+		function PAD_L_LABEL(p) { return p - 8; }
+		ctx.textAlign = 'center';
+		ctx.fillStyle = muted;
+		ctx.fillText('now', W - padR - 14, H - 8);
+		ctx.fillText('-60s', padL + 14, H - 8);
+
+		const X = (i) => padL + gw * (i / (SAMPLES - 1));
+		const Y = (v) => Math.max(padT, Math.min(padT + gh, padT + gh * (1 - v / maxV)));
+		const traceSmooth = (arr) => {
+			ctx.moveTo(X(0), Y(arr[0]));
+			for (let i = 1; i < SAMPLES - 1; i++) {
+				const xc = (X(i) + X(i + 1)) / 2;
+				const yc = (Y(arr[i]) + Y(arr[i + 1])) / 2;
+				ctx.quadraticCurveTo(X(i), Y(arr[i]), xc, yc);
+			}
+			ctx.quadraticCurveTo(X(SAMPLES - 2), Y(arr[SAMPLES - 2]), X(SAMPLES - 1), Y(arr[SAMPLES - 1]));
+		};
+		const series = (arr, stroke, fillTop, fillBottom) => {
+			ctx.beginPath();
+			traceSmooth(arr);
+			ctx.lineTo(X(SAMPLES - 1), padT + gh);
+			ctx.lineTo(X(0), padT + gh);
+			ctx.closePath();
+			const g = ctx.createLinearGradient(0, padT, 0, padT + gh);
+			g.addColorStop(0, fillTop);
+			g.addColorStop(1, fillBottom);
+			ctx.fillStyle = g;
+			ctx.fill();
+			ctx.beginPath();
+			traceSmooth(arr);
+			ctx.strokeStyle = stroke;
+			ctx.lineWidth = 2.25;
+			ctx.lineCap = 'round';
+			ctx.lineJoin = 'round';
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(X(SAMPLES - 1), Y(arr[SAMPLES - 1]), 3.5, 0, Math.PI * 2);
+			ctx.fillStyle = stroke;
+			ctx.fill();
+		};
+		series(down, '#16a34a', 'rgba(22,163,74,.44)', 'rgba(22,163,74,.14)');
+		series(up, '#2563eb', 'rgba(37,99,235,.42)', 'rgba(37,99,235,.12)');
+
+		const idx = this.liveHoverIdx;
+		if (idx != null && idx >= 0 && idx < SAMPLES) {
+			const hx = X(idx);
+			ctx.strokeStyle = muted;
+			ctx.setLineDash([3, 3]);
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.moveTo(hx, padT);
+			ctx.lineTo(hx, padT + gh);
+			ctx.stroke();
+			ctx.setLineDash([]);
+			const dr = fmtMbps(down[idx]), ur = fmtMbps(up[idx]);
+			const label = `-${SAMPLES - 1 - idx}s  ↓ ${dr.val} ${dr.unit}  ↑ ${ur.val} ${ur.unit}`;
+			const tw = ctx.measureText(label).width + 16;
+			const bx = Math.max(padL, Math.min(W - padR - tw, hx - tw / 2));
+			const by = padT + 4;
+			ctx.fillStyle = css('--u-card', '#ffffff');
+			ctx.strokeStyle = line;
+			ctx.lineWidth = 1;
+			ctx.fillRect(bx, by, tw, 22);
+			ctx.strokeRect(bx, by, tw, 22);
+			ctx.fillStyle = ink;
+			ctx.textAlign = 'left';
+			ctx.fillText(label, bx + 8, by + 11);
+		}
 	},
 
 	/* ── Tab 2: Speed & Uptime ── */
