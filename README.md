@@ -17,7 +17,7 @@
 [![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-10b981)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.0.0)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 
-[**Landing Page & Demo**](docs/index.html) · [**Latest Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases) · [**Quick Install**](#install-on-openwrt) · [**Android App**](#android-companion-app)
+[**Landing Page & Demo**](https://vinaykrofficial.github.io/EasyWRT-Personal/) · [**Latest Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases) · [**Quick Install**](#install-on-openwrt) · [**Android App**](#android-companion-app)
 
 </div>
 
