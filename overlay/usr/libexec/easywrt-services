@@ -32,9 +32,22 @@ setup_rrd() {
         uci set luci_statistics.collectd_interface.IgnoreSelected='0'
         changed=1
     fi
-    if [ -z "$(uci -q get luci_statistics.collectd_interface.Interfaces || :)" ]; then
-        uci set luci_statistics.collectd_interface.Interfaces='wan'
+    if [ "$(uci -q get luci_statistics.collectd_interface.IgnoreSelected || :)" != 0 ]; then
+        uci set luci_statistics.collectd_interface.IgnoreSelected='0'
         changed=1
+    fi
+    ifaces=$(uci -q get luci_statistics.collectd_interface.Interfaces || :)
+    [ -n "$ifaces" ] || { ifaces='wan'; changed=1; }
+    for w in /sys/class/net/*/wireless; do
+        [ -d "$w" ] || continue
+        dev=$(basename "$(dirname "$w")")
+        case " $ifaces " in
+            *" $dev "*) ;;
+            *) ifaces="$ifaces $dev"; changed=1 ;;
+        esac
+    done
+    if [ "$changed" = 1 ]; then
+        uci set luci_statistics.collectd_interface.Interfaces="$ifaces"
     fi
     [ "$changed" = 0 ] || uci commit luci_statistics || :
     rrd_dir=$(uci -q get luci_statistics.collectd_rrdtool.DataDir || echo /tmp/rrd)
