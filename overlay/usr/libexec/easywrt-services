@@ -80,10 +80,27 @@ setup_nlbwmon() {
             ;;
     esac
 }
+setup_vnstat() {
+    [ -f /etc/vnstat.conf ] && [ -x /etc/init.d/vnstat ] || return 0
+    grep -q '^DatabaseDir "/srv/vnstat"' /etc/vnstat.conf && return 0
+    # Only relocate when /srv is on a persistent writable filesystem (not tmpfs)
+    mkdir -p /srv/vnstat || return 0
+    [ ! -f /srv/vnstat/vnstat.db ] && [ -f /var/lib/vnstat/vnstat.db ] && cp -a /var/lib/vnstat/vnstat.db /srv/vnstat/ || :
+    if grep -q '^#DatabaseDir' /etc/vnstat.conf; then
+        sed -i 's|^#DatabaseDir.*|DatabaseDir "/srv/vnstat"|' /etc/vnstat.conf
+    elif grep -q '^DatabaseDir' /etc/vnstat.conf; then
+        sed -i 's|^DatabaseDir.*|DatabaseDir "/srv/vnstat"|' /etc/vnstat.conf
+    else
+        printf '\nDatabaseDir "/srv/vnstat"\n' >> /etc/vnstat.conf
+    fi
+    /etc/init.d/vnstat enable || :
+    /etc/init.d/vnstat restart 2>/dev/null || echo 'EasyWRT: vnstat not restarted' >&2
+}
 case "${1:-}" in
     start)
         setup_rrd || echo 'EasyWRT: RRD setup skipped' >&2
         setup_nlbwmon || echo 'EasyWRT: nlbwmon setup skipped' >&2
+        setup_vnstat || echo 'EasyWRT: vnstat setup skipped' >&2
         if [ -x /etc/init.d/easywrt-cloud ]; then
             /etc/init.d/easywrt-cloud enable
             if [ -s /etc/easywrt-cloud/config.json ]; then
