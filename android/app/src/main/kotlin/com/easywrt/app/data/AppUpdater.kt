@@ -11,7 +11,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-const val CURRENT_APP_VERSION = "1.2.0-beta1"
+const val CURRENT_APP_VERSION = "1.2.0"
 
 data class AppRelease(
     val tag: String,

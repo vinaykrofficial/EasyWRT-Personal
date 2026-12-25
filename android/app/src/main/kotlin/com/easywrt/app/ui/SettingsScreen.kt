@@ -251,7 +251,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "EasyWRT-Personal · v1.2.0-beta1",
+                                    text = "EasyWRT-Personal · v1.2.0",
                                     color = c.text2,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
