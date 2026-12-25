@@ -23,6 +23,7 @@ const RAIL = [
 	[ 'traffic', 'chart-line', _('Traffic & SQM'), 0 ],
 	[ 'admins', 'users-round', _('Admins'), 0 ],
 	[ 'settings', 'settings', _('Settings'), 1 ],
+	[ 'status/overview', 'layers', _('Advanced (LuCI)'), 1 ],
 	[ 'status/logs', 'scroll-text', _('Logs'), 1 ]
 ];
 
@@ -64,6 +65,78 @@ const NATIVE_SECTION = { overview: 0, storage: 3, policy: 2, management: 3 };
 const NATIVE_ICON = { overview: 'binoculars', wifi: 'wifi', accesspoints: 'wifi', activity: 'globe', protection: 'shield', storage: 'hard-drive', profiles: 'settings', networks: 'network', internet: 'globe',
 	policy: 'list', zones: 'grid-2x2', objects: 'box', table: 'list-checks', routing: 'route',
 	management: 'server-cog' };
+
+/* Icons for Advanced (LuCI) submenu items, matched by key or title keywords. */
+const SUB_ICON = {
+	'status/overview': 'layout-grid',
+	'network/wireless': 'wifi',
+	'status/channel_analysis': 'radio-tower',
+	'network/network': 'ethernet-port',
+	'network/switch': 'cable',
+	'network/switch-vlan': 'cable',
+	'network/dhcp': 'list',
+	'network/dns': 'globe',
+	'network/routes': 'route',
+	'network/diagnostics': 'scan',
+	'services/ddns': 'globe',
+	'status/wireguard': 'lock',
+	'network/firewall': 'shield',
+	'services/adblock-fast': 'ban',
+	'services/adblock': 'ban',
+	'services/adblock-lean': 'ban',
+	'services/banip': 'shield',
+	'network/sqm': 'gauge',
+	'services/nlbw': 'chart-column',
+	'status/realtime': 'activity',
+	'statistics': 'chart-line',
+	'system/system': 'settings',
+	'system/admin': 'key-round',
+	'system/opkg': 'box',
+	'system/package-manager': 'box',
+	'system/plugins': 'puzzle',
+	'system/startup': 'power',
+	'system/crontab': 'calendar-days',
+	'system/mounts': 'hard-drive',
+	'system/leds': 'sun',
+	'system/flash': 'hard-drive-download',
+	'system/reboot': 'rotate-ccw',
+	'status/routes': 'route',
+	'status/iptables': 'shield',
+	'status/nftables': 'shield',
+	'status/logs': 'scroll-text',
+	'status/processes': 'cpu'
+};
+
+function subIcon(p, fallback) {
+	if (SUB_ICON[p.key]) return SUB_ICON[p.key];
+	const t = `${p.key} ${p.title}`.toLowerCase();
+	if (/wireguard|vpn/.test(t)) return 'lock';
+	if (/tailscale|mesh/.test(t)) return 'waypoints';
+	if (/adblock|banip|block/.test(t)) return 'ban';
+	if (/mwan|multiwan|failover/.test(t)) return 'split';
+	if (/wifi|wireless/.test(t)) return 'wifi';
+	if (/channel|radio|scan/.test(t)) return 'radio-tower';
+	if (/dhcp/.test(t)) return 'list';
+	if (/dns|ddns/.test(t)) return 'globe';
+	if (/route/.test(t)) return 'route';
+	if (/firewall|nft|iptab/.test(t)) return 'shield';
+	if (/sqm|qos/.test(t)) return 'gauge';
+	if (/bandwidth|nlbw|graph|stat|realtime/.test(t)) return 'chart-column';
+	if (/log/.test(t)) return 'scroll-text';
+	if (/process|cpu/.test(t)) return 'cpu';
+	if (/admin|ssh|password|key/.test(t)) return 'key-round';
+	if (/plugin/.test(t)) return 'puzzle';
+	if (/software|package|opkg|apk/.test(t)) return 'box';
+	if (/startup|boot/.test(t)) return 'power';
+	if (/cron|schedule/.test(t)) return 'calendar-days';
+	if (/mount|storage|usb|disk/.test(t)) return 'hard-drive';
+	if (/led/.test(t)) return 'sun';
+	if (/flash|backup|firmware/.test(t)) return 'hard-drive-download';
+	if (/reboot|restart/.test(t)) return 'rotate-ccw';
+	if (/diag|ping/.test(t)) return 'scan';
+	if (/interface|port|switch|vlan/.test(t)) return 'ethernet-port';
+	return fallback || 'settings';
+}
 
 function media() {
 	return L.env.media || document.body.getAttribute('data-media');
@@ -165,7 +238,7 @@ return baseclass.extend({
 		const groups = this.groupPages(pages.filter((p) => p.cat != 'settings'));
 		const first = native[0] || (groups.length ? groups[0].pages[0] : null);
 
-		this.renderRail(cats, path, first, admin);
+		this.renderRail(cats, path, first, admin, groups);
 
 		if (byId('u-snav-list'))
 			this.renderSettingsNav(groups, path, native);
@@ -220,7 +293,7 @@ return baseclass.extend({
 		return groups.filter((g) => g.pages.length);
 	},
 
-	renderRail(cats, path, firstSettings, admin) {
+	renderRail(cats, path, firstSettings, admin, groups = []) {
 		const top = byId('u-railtop');
 		const bot = byId('u-railbot');
 		const has = Object.create(null);
@@ -254,13 +327,21 @@ return baseclass.extend({
 				href = L.url.apply(L, [ 'admin' ].concat(key.split('/'))) + (frag ? `#${frag}` : '');
 				active = !frag && key.split('/').every((p, i) => path[i + 1] == p);
 			}
+			else if (name == 'status/overview') {
+				if (!groups.length && !node('status/overview'))
+					return;
+
+				href = L.url('admin', 'status', 'overview');
+				active = document.body.classList.contains('u-k-set') && path[1] != 'settings' &&
+					!(path[1] == 'status' && path[2] == 'channel_analysis') && !(path[1] == 'system' && path[2] == 'admin') &&
+					!(path[1] == 'status' && path[2] == 'logs');
+			}
 			else if (name == 'settings') {
 				if (!firstSettings)
 					return;
 
 				href = firstSettings.url;
-				active = document.body.classList.contains('u-k-set') &&
-					!(path[1] == 'status' && path[2] == 'channel_analysis') && !(path[1] == 'system' && path[2] == 'admin');
+				active = document.body.classList.contains('u-k-set') && path[1] == 'settings';
 			}
 			else if (!has[name]) {
 				return;
@@ -320,7 +401,7 @@ return baseclass.extend({
 					subs ? E('ul', { 'class': 'u-snav-sub' }, shown.map((p) => E('li', {}, E('a', {
 						'class': cur(p) ? 'active' : null,
 						'href': p.url
-					}, [ p.title ])))) : ''
+					}, [ icon(subIcon(p, g.icon)), E('span', {}, [ p.title ]) ])))) : ''
 				]));
 
 				if (SEP_AFTER[g.name] && !q)
@@ -434,20 +515,24 @@ return baseclass.extend({
 				setCur({ group: { title: `${_('Advanced')} › ${g.title}`, pages: g.pages }, page: g.pages.filter(cur)[0] });
 
 			return E('li', {}, [
-				E('a', { 'class': isCur ? 'cur' : null, 'href': shown[0].url }, [ g.title ]),
+				E('a', { 'class': `u-snav-i${isCur ? ' active' : ''}`, 'href': shown[0].url }, [
+					icon(g.icon), E('span', {}, [ g.title ])
+				]),
 				shown.length > 1 || shown[0].title != g.title ? E('ul', { 'class': 'u-snav-sub' }, shown.map((p) => E('li', {}, E('a', {
-					'class': cur(p) ? 'active' : null, 'href': p.url }, [ p.title ])))) : ''
+					'class': cur(p) ? 'active' : null, 'href': p.url }, [
+						icon(subIcon(p, g.icon)), E('span', {}, [ p.title ])
+					])))) : ''
 			]);
 		}).filter(Boolean);
 
 		if (adv.length) {
 			if (nodes.length && !nodes[nodes.length - 1].classList.contains('u-snav-sep'))
-				nodes.push(E('li', { 'class': 'u-snav-sep', 'role': 'separator' }));
+				nodes.push(sep());
 
 			nodes.push(E('li', {}, [
 				E('a', { 'class': `u-snav-i${advCur ? ' active' : ''}`, 'href': groups[0].pages[0].url },
 					[ icon('layers'), E('span', {}, [ _('Advanced (LuCI)') ]) ]),
-				advCur || q ? E('ul', { 'class': 'u-snav-sub u-snav-adv' }, adv) : ''
+				E('ul', { 'class': 'u-snav-sub u-snav-adv' }, adv)
 			]));
 		}
 

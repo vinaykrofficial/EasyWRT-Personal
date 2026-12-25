@@ -4,7 +4,7 @@ Personal fork of [EasyWRT](https://github.com/wpfyorg/EasyWRT) that builds [adbl
 
 ## Install or upgrade (over SSH on the router)
 
-Includes `adblock-lean-plus` statistics, [Flux](https://github.com/ipankajkumar93/flux) **Traffic & SQM** tabs (**Live Monitor**, **Speed & Uptime**, **Usage History**, **SQM**), improved client brand/vendor matching, and automatic `collectd` / `rrdtool` `MAX` archive setup baked into the `luci-theme-easywrt` **1.1.0-r23** package (APK for OpenWrt stable 25.12 & SNAPSHOT; IPK for OPKG builds). Upgrades existing EasyWRT `1.1.0-r22` (and earlier) automatically.
+Includes `adblock-lean-plus` statistics, [Flux](https://github.com/ipankajkumar93/flux) **Traffic & SQM** tabs (**Live Monitor**, **Speed & Uptime**, **Usage History**, **SQM**), UniFi-style **Advanced (LuCI)** sidebar icons, improved client brand/vendor matching, and automatic `collectd` / `rrdtool` `MAX` archive setup baked into the `luci-theme-easywrt` **1.1.0-r24** package (APK for OpenWrt stable 25.12 & SNAPSHOT; IPK for OPKG builds). Upgrades existing EasyWRT `1.1.0-r23` (and earlier) automatically.
 
 Run this on your router over SSH:
 

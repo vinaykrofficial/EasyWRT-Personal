@@ -588,7 +588,9 @@ body.u-k-side #tabmenu { margin: 12px 16px 0; }
 .u-snav-sub { margin: 2px 0 4px; list-style: none; }
 
 .u-snav-sub a {
-	display: block;
+	display: flex;
+	align-items: center;
+	gap: 8px;
 	padding: 6px 8px 6px 36px;
 	border-radius: 4px;
 	color: var(--u-t2);
@@ -596,9 +598,11 @@ body.u-k-side #tabmenu { margin: 12px 16px 0; }
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-
+.u-snav-sub a .cx-icon { flex: none; width: 16px; height: 16px; stroke-width: 1.25; color: var(--u-t3); }
 .u-snav-sub a:hover { background: var(--u-tint); color: var(--u-t1); }
+.u-snav-sub a:hover .cx-icon { color: var(--u-t1); }
 .u-snav-sub a.active { color: var(--u-blue); }
+.u-snav-sub a.active .cx-icon { color: var(--u-blue); }
 .u-snav-sep { height: 1px; margin: 8px 0; background: var(--u-div); }
 /* 11.1: the device section's heading (the model), 11/16 semibold */
 .u-snav-cap { padding: 0 8px 8px; color: var(--u-t1); font-size: 11px; font-weight: 600; line-height: 16px; }
@@ -610,9 +614,11 @@ body.u-k-side #tabmenu { margin: 12px 16px 0; }
 .u-snav-par[aria-expanded="false"] .u-snav-chev { transform: rotate(180deg); }
 .u-snav-kids { margin: 0; list-style: none; }
 .u-snav-kids .u-snav-i.active { background: none; }
-.u-snav-adv a.cur { color: var(--u-t1); font-weight: 600; }
+.u-snav-adv > li > a.u-snav-i { padding-left: 16px; height: 30px; font-size: 12.5px; }
+.u-snav-adv > li > a.u-snav-i .cx-icon { width: 17px; height: 17px; }
 .u-snav-adv .u-snav-sub { margin: 0; }
-.u-snav-adv .u-snav-sub a { padding-left: 52px; font-size: 12px; }
+.u-snav-adv .u-snav-sub a { padding-left: 38px; font-size: 12px; }
+.u-snav-adv .u-snav-sub a .cx-icon { width: 15px; height: 15px; }
 
 .u-snav-foot {
 	margin: 8px 0 0;
