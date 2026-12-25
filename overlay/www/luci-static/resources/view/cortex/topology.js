@@ -1,6 +1,7 @@
 'use strict';
 'require view';
 'require rpc';
+'require fs';
 'require dom';
 'require cortex.data as data';
 'require cortex.recognition as recognition';
@@ -148,13 +149,65 @@ return view.extend({
 		/* no per-client rates here: skip nlbwmon, reuse the board and port caches */
 		data.poll(() => snapshot(true).then((s) => { this.snap = s; this.draw(); this.drawSide(); if (this.mode == 'infra') this.timeline.load(); }), 15);
 
+		this.ratePrev = new Map();
+		this.clientRates = new Map();
 		data.poll(async () => {
 			if (!this.opts.traffic || !root.isConnected || document.hidden) return;
-			const sample = await L.resolveDefault(liveSample(), null);
+			const [ sample ] = await Promise.all([
+				L.resolveDefault(liveSample(), null),
+				this.pollClientRates()
+			]);
 			this.liveSample = sample;
 			this.draw();
 		}, 2);
+		if (this.opts.traffic) this.pollClientRates();
 		return root;
+	},
+
+	async pollClientRates() {
+		const t0 = performance.now();
+		const res = await fs.exec_direct('/usr/sbin/nlbw', [ '-c', 'json', '-g', 'mac' ], 'text').catch(() => null);
+		const now = (t0 + performance.now()) / 2;
+		if (!res) return;
+		let j = null;
+		try { j = JSON.parse(res); } catch (_) {}
+		if (!j || !Array.isArray(j.columns)) return;
+		const col = {};
+		j.columns.forEach((c, i) => col[c] = i);
+		for (const r of j.data || []) {
+			const mac = String(r[col.mac] || '').toUpperCase();
+			if (!mac) continue;
+			const rx = +r[col.rx_bytes] || 0, tx = +r[col.tx_bytes] || 0;
+			const prev = this.ratePrev.get(mac);
+			let cur = prev;
+			if (!prev || rx < prev.rx || tx < prev.tx) {
+				cur = { t: now, rx, tx, down: 0, up: 0 };
+			} else if (rx !== prev.rx || tx !== prev.tx) {
+				const dt = (now - prev.t) / 1000;
+				if (dt >= 0.5) {
+					cur = {
+						t: now, rx, tx,
+						down: Math.max(0, (rx - prev.rx) * 8 / dt),
+						up: Math.max(0, (tx - prev.tx) * 8 / dt)
+					};
+				}
+			} else if ((prev.down > 0 || prev.up > 0) && now - prev.t >= 65000) {
+				cur = { ...prev, down: 0, up: 0 };
+			}
+			this.ratePrev.set(mac, cur);
+			this.clientRates.set(mac, { down: cur.down, up: cur.up, total: cur.down + cur.up });
+		}
+	},
+
+	flowStyle(bps) {
+		if (!(bps > 0)) return null;
+		/* log10 scale: ~10 Kbps -> 2.5px / 2.4s, ~1 Mbps -> 4px / 1.4s,
+		   ~10 Mbps -> 5.5px / 0.85s, ~100+ Mbps -> 7px / 0.45s */
+		const norm = Math.max(0, Math.min(1, (Math.log10(Math.max(bps, 1000)) - 3) / 5));
+		const width = +(2.4 + norm * 4.6).toFixed(2);
+		const dur = +(2.5 - norm * 2.05).toFixed(2);
+		const tier = bps >= 20e6 ? 'high' : bps >= 1e6 ? 'mid' : 'low';
+		return { width, dur, tier };
 	},
 
 	setOpt(k, v) {
@@ -213,7 +266,7 @@ return view.extend({
 		}
 
 		dom.content(this.sideBox, [
-			cui.toggle(_('Show Internet Traffic'), o.traffic, (v) => this.setOpt('traffic', v)),
+			cui.toggle(_('Show Internet Traffic'), o.traffic, (v) => { this.setOpt('traffic', v); if (v) this.pollClientRates().then(() => this.draw()); }),
 			cui.group('topo.status', _('Device Status'), [
 				cui.check(_('Offline'), offline, o.offline, set('offline')),
 				cui.check(_('Pending Adoption'), s.aps.filter(ap => ap.pending).length, o.pending, set('pending'))
@@ -270,9 +323,12 @@ return view.extend({
 			const { label, detail, host, kind } = clientText(c);
 			const ip = o.ip && c.ip && !label.includes(c.ip) && (c.online || !activeIPs.has(c.ip)) ? c.ip : '';
 			const status = c.stale ? _('Offline · Saved device') : !c.online ? _('Offline') : unplaced ? _('Location unknown') : '';
+			const rt = o.traffic ? this.clientRates?.get(String(c.mac || '').toUpperCase()) : null;
+			const rateText = rt && rt.total > 0 ? `↓${data.fmtRate(rt.down)} ↑${data.fmtRate(rt.up)}` : '';
 			const rows = [ detail, ip && !c.online ? `${_('Last IP')}: ${ip}` : ip, status || csub(c) ].filter(Boolean);
 			return {
 				id: c.mac, glyph: `d-${kind}`, img: data.devImage(c.dev, G * 2)?.src, label, rows,
+				rate: rt?.total || 0, rateText,
 				mark: (c.model || c.vendor) && !c.ident?.identity_conflict ? recognition.device(c, null, G) : null,
 				sub: rows.join(' · '), info: [host !== label && host, c.mac].filter(Boolean).join(' · '),
 				href: L.url('admin/clients') + `#client=${c.mac}`, off: !c.online
@@ -418,6 +474,32 @@ return view.extend({
 		const el = cui.svgEl;
 		const links = el('g', { 'class': 'u-topo-links' });
 		const nodes = el('g');
+		const showFlow = !!this.opts.traffic && this.mode !== 'infra';
+
+		/* Bubble live device traffic up to parent ports, radios, APs and router. */
+		const sumRate = (n) => {
+			const kids = n.children || [];
+			if (!kids.length) return n.rate || 0;
+			const childSum = kids.reduce((acc, k) => acc + sumRate(k), 0);
+			if (n.id === 'self' || n.id === 'net' || n.id === 'gw') {
+				const liveUp = this.upRate ? (this.upRate[0] + this.upRate[1]) : 0;
+				n.rate = Math.max(childSum, liveUp);
+			} else {
+				n.rate = childSum;
+			}
+			return n.rate;
+		};
+		if (showFlow) sumRate(root);
+
+		const addFlow = (d, bps) => {
+			const st = showFlow ? this.flowStyle(bps) : null;
+			if (!st) return;
+			links.appendChild(el('path', {
+				'd': d,
+				'class': `u-topo-flow ${st.tier}`,
+				'style': `stroke-width:${st.width};--flow-dur:${st.dur}s`
+			}));
+		};
 
 		this.size = [ width, 0 ];
 
@@ -463,10 +545,15 @@ return view.extend({
 
 			/* Bound every line to its leaf, including wide glyphs and IPv6.
 			   Keep the complete text in the SVG title. */
+			const extraLines = (n.rows ? n.rows.length : 1) + (n.rateText ? 1 : 0);
+			const foH = Math.max(n.rows ? 60 : 30, (extraLines + 1) * 15 + 4);
 			const labels = el('foreignObject', { x: n.x - LEAF_W / 2 + 4, y: y + G + 4,
-				width: LEAF_W - 8, height: n.rows ? 60 : 30 });
-			labels.appendChild(E('div', { 'class': 'u-tnode-lines' },
-				[n.label, ...(n.rows || [n.sub])].filter(Boolean).map(line => E('div', {}, [line]))));
+				width: LEAF_W - 8, height: foH });
+			const st = showFlow && n.rateText ? this.flowStyle(n.rate) : null;
+			labels.appendChild(E('div', { 'class': 'u-tnode-lines' }, [
+				...[n.label, ...(n.rows || [n.sub])].filter(Boolean).map(line => E('div', {}, [line])),
+				n.rateText ? E('div', { 'class': `u-tnode-rate${st ? ` ${st.tier}` : ''}` }, [n.rateText]) : ''
+			]));
 			a.appendChild(labels);
 
 			nodes.appendChild(a);
@@ -479,12 +566,17 @@ return view.extend({
 			const jy = y + G + 48;
 			const by = (n.depth + 1) * LEVEL_H - 8;
 
-			links.appendChild(el('path', { 'd': `M${n.x},${y + G + (n.sub ? 36 : 22)}V${jy}` }));
+			const stemD = `M${n.x},${y + G + (n.sub ? 36 : 22)}V${jy}`;
+			links.appendChild(el('path', { 'd': stemD }));
+			const stemRate = this.folded[n.id] ? 0 : (n.shown || []).reduce((acc, k) => acc + (k.rate || 0), 0);
+			addFlow(stemD, n.id === 'net' || n.id === 'gw' ? Math.max(stemRate, n.rate || 0) : stemRate);
 
 			n.shown.forEach((k) => {
-				const path = el('path', { 'd': `M${n.x},${jy}H${k.x}V${by}` });
+				const d = `M${n.x},${jy}H${k.x}V${by}`;
+				const path = el('path', { 'd': d });
 				if (k.logical) path.setAttribute('stroke-dasharray', '2 5');
 				links.appendChild(path);
+				addFlow(d, k.rate || 0);
 
 				if (k.link) {
 					const lt = el('text', { 'x': k.x + 6, 'y': (jy + by) / 2 + 10, 'class': 'u-tnode-s u-tlink-l' });

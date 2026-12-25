@@ -492,6 +492,15 @@ a.u-port:hover { color: #fff; filter: brightness(1.1); }
 .u-topo-svg.grab { cursor: grabbing; }
 .u-topo-links path { fill: none; stroke: #c0dbff; stroke-width: 2; vector-effect: non-scaling-stroke; }
 :root[data-darkmode="true"] .u-topo-links path { stroke: #1f344f; }
+.u-topo-links path.u-topo-flow { stroke-linecap: round; stroke-dasharray: 8 10; animation: u-topo-flow var(--flow-dur, 1.8s) linear infinite; pointer-events: none; transition: stroke-width .35s ease, stroke .35s ease; }
+.u-topo-links path.u-topo-flow.low { stroke: var(--u-blue, #3b82f6); opacity: .85; }
+.u-topo-links path.u-topo-flow.mid { stroke: #10b981; opacity: .95; }
+.u-topo-links path.u-topo-flow.high { stroke: #f59e0b; stroke-dasharray: 10 8; opacity: 1; }
+@keyframes u-topo-flow { to { stroke-dashoffset: -18; } }
+@media (prefers-reduced-motion: reduce) { .u-topo-links path.u-topo-flow { animation: none; stroke-dasharray: none; } }
+.u-tnode-rate { color: var(--u-blue, #3b82f6); font-weight: 500; font-variant-numeric: tabular-nums; }
+.u-tnode-rate.mid { color: #10b981; }
+.u-tnode-rate.high { color: #f59e0b; }
 .u-tnode { cursor: pointer; }
 .u-tnode-hit { fill: transparent; }
 .u-tnode:is(:hover, :focus-visible) .u-tnode-hit { fill: var(--u-hover); }
