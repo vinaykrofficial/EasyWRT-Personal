@@ -231,11 +231,13 @@ return baseclass.extend({
 			}
 		});
 
-		/* Prefetch hovered navigation links for faster page switching */
+		/* Prefetch safe hovered navigation links (never action URLs like logout/reboot) */
 		const prefetched = new Set();
+		const UNSAFE_PREFETCH = /\/(logout|reboot|poweroff|halt|reset|download|delete|remove|apply)(\/|$|\?|#)/i;
 		document.addEventListener('pointerenter', (ev) => {
 			const a = ev.target?.closest?.('a[href*="/cgi-bin/luci/"]');
 			if (!a || prefetched.has(a.href)) return;
+			if (!a.closest('#u-rail, #u-side') || UNSAFE_PREFETCH.test(a.href)) return;
 			prefetched.add(a.href);
 			const link = document.createElement('link');
 			link.rel = 'prefetch';
