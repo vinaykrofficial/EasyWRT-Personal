@@ -209,7 +209,14 @@ return view.extend({
 			E('div', { 'class': 'u-tbl-bar' }, [ this.table.foot, this.note ])
 		]);
 
+		this.root = root;
 		this.draw();
+
+		this.ratePrev = new Map();
+		this.ratePrevAt = 0;
+		this.liveRates = new Map();
+		this.rateShown = false;
+		this.pollRates();
 
 		const syncPanel = () => {
 			const mac = /(?:^#|&)client=([0-9A-Fa-f:]{17})(?:&|$)/.exec(location.hash)?.[1];
@@ -233,8 +240,56 @@ return view.extend({
 		return root;
 	},
 
+	async pollRates() {
+		if (this.rateShown && !this.root?.isConnected) return;
+		this.rateShown = this.rateShown || !!this.root?.isConnected;
+		if (!document.hidden) {
+			const t0 = performance.now();
+			const res = await fs.exec_direct('/usr/sbin/nlbw', [ '-c', 'json', '-g', 'mac' ], 'text').catch(() => null);
+			const now = (t0 + performance.now()) / 2;
+			if (res) {
+				let j = null;
+				try { j = JSON.parse(res); } catch (_) {}
+				if (j && Array.isArray(j.columns)) {
+					const col = {};
+					j.columns.forEach((c, i) => col[c] = i);
+					const dt = this.ratePrevAt ? (now - this.ratePrevAt) / 1000 : 0;
+					if (!this.ratePrevAt || dt >= 0.5) {
+						this.ratePrevAt = now;
+						const next = new Map();
+						for (const r of j.data || []) {
+							const mac = String(r[col.mac] || '').toUpperCase();
+							if (!mac) continue;
+							const rx = +r[col.rx_bytes] || 0, tx = +r[col.tx_bytes] || 0;
+							const prev = this.ratePrev.get(mac);
+							let down = null, up = null;
+							if (prev && dt > 0 && rx >= prev.rx && tx >= prev.tx) {
+								down = Math.max(0, (rx - prev.rx) * 8 / dt);
+								up = Math.max(0, (tx - prev.tx) * 8 / dt);
+							}
+							this.ratePrev.set(mac, { rx, tx });
+							next.set(mac, { rx, tx, down, up, activity: (down != null && up != null) ? down + up : null });
+						}
+						this.liveRates = next;
+						this.draw();
+					}
+				}
+			}
+		}
+		window.setTimeout(() => this.pollRates(), 2000);
+	},
+
 	all() {
-		return this.showLL ? this.snap.clients.concat(this.snap.llonly || []) : this.snap.clients;
+		const list = this.showLL ? this.snap.clients.concat(this.snap.llonly || []) : this.snap.clients;
+		if (!this.liveRates?.size) return list;
+		return list.map((c) => {
+			const lr = this.liveRates.get(c.mac);
+			if (!lr) return c;
+			return { ...c, rx_bytes: lr.rx, tx_bytes: lr.tx,
+				down: lr.down != null ? lr.down : c.down,
+				up: lr.up != null ? lr.up : c.up,
+				activity: lr.activity != null ? lr.activity : c.activity };
+		});
 	},
 
 	nameCell(c) {

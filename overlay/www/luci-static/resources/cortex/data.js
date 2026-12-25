@@ -781,18 +781,19 @@ return baseclass.extend({
 				const e = { conns: r[col.conns], rx: r[col.rx_bytes], tx: r[col.tx_bytes], down: null, up: null };
 				const p = fallbackPrev[mac];
 
-				/* the rule of history.rates() in the collector: rate from the
-				   last two different readings, idle after 65 s unchanged */
-				if (!p || p.rx != e.rx || p.tx != e.tx) {
-					if (p && now > p.t)
-						p.rate = [ Math.max(0, (e.rx - p.rx) * 8000 / (now - p.t)), Math.max(0, (e.tx - p.tx) * 8000 / (now - p.t)) ];
-
-					fallbackPrev[mac] = { t: now, rx: e.rx, tx: e.tx, rate: p?.rate };
+				/* compute rate from the last two readings; report 0 immediately when counters stop moving */
+				if (!p || e.rx < p.rx || e.tx < p.tx) {
+					fallbackPrev[mac] = { t: now, rx: e.rx, tx: e.tx, rate: null };
+				} else if (now > p.t) {
+					const dt = (now - p.t) / 1000;
+					const down = Math.max(0, (e.rx - p.rx) * 8 / dt);
+					const up = Math.max(0, (e.tx - p.tx) * 8 / dt);
+					fallbackPrev[mac] = { t: now, rx: e.rx, tx: e.tx, rate: [ down, up ] };
 				}
 
 				const q = fallbackPrev[mac];
 
-				if (q.rate && now - q.t < 65000) { e.down = q.rate[0]; e.up = q.rate[1]; }
+				if (q.rate && now - q.t < 15000) { e.down = q.rate[0]; e.up = q.rate[1]; }
 				else if (p) { e.down = 0; e.up = 0; }
 
 				out[mac] = e;
