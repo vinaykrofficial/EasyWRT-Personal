@@ -14,7 +14,7 @@
 **A modern, UniFi-inspired OpenWrt web interface + native Jetpack Compose Android companion app.**
 
 [![Release](https://img.shields.io/github/v/release/vinaykrofficial/EasyWRT-Personal?label=OpenWrt%20Theme&color=006fff)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/latest)
-[![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-10b981)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.0.0)
+[![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-10b981)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.1.1)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 
 [**Landing Page & Demo**](https://vinaykrofficial.github.io/EasyWRT-Personal/) · [**Latest Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases) · [**Quick Install**](#install-on-openwrt) · [**Android App**](#android-companion-app)
@@ -93,7 +93,7 @@ opkg remove luci-theme-easywrt
 
 ## Android Companion App
 
-1. Download **`EasyWRT-Android-v1.0.0.apk`** from [**Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.0.0).
+1. Download **`EasyWRT-Android-v1.1.1.apk`** from [**Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.1.1).
 2. Install on your phone and sign in with your router IP, username, and password (direct OpenWrt `ubus` JSON-RPC — no extra backend required).
 3. Future updates can be checked, downloaded, installed, and cleaned up right from **Settings → App Updates**.
 
