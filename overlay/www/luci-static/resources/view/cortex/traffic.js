@@ -163,6 +163,7 @@ return view.extend({
 
 	/* ── Tab 1: Live Monitor ── */
 	startLive() {
+		this.liveShown = false;
 		dom.content(this.body, E('div', { class: 'fx-head' }, [
 			E('div', {}, [E('h2', {}, [_('Live Monitor')]), E('p', {}, [_('Live speed of each network interface, updated every second. Hover the chart for exact readings.')])])
 		]));
@@ -194,7 +195,8 @@ return view.extend({
 	},
 
 	async pollLive() {
-		if (this.tab !== 'live' || !this.root.isConnected) return;
+		if (this.tab !== 'live' || (this.liveShown && !this.root.isConnected)) return;
+		this.liveShown = this.liveShown || this.root.isConnected;
 		if (!document.hidden) {
 			const t0 = performance.now();
 			const res = await callDevStatus().catch(() => null);

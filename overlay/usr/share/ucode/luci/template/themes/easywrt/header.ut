@@ -14,7 +14,7 @@
 	const p1 = ctx.path[1], p2 = ctx.path[2];
 	let kind = 'set';
 
-	if (blank_page || length(ctx.path) < 2 || p1 == 'dashboard' || (p1 == 'status' && p2 == 'logs' && ctx.path[3] != 'events'))
+	if (blank_page || length(ctx.path) < 2 || p1 == 'dashboard' || p1 == 'traffic' || (p1 == 'status' && p2 == 'logs' && ctx.path[3] != 'events'))
 		kind = 'app';
 	else if (SIDE_VIEWS[p1] || (p1 == 'status' && p2 == 'logs'))
 		kind = 'side';
