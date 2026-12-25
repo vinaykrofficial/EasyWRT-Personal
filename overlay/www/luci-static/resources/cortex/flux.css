@@ -33,19 +33,28 @@
 .fx-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: var(--u-n02); color: var(--u-t2); }
 .fx-badge.ok { background: rgba(var(--u-green-rgb), .14); color: var(--u-green); }
 .fx-badge.err { background: rgba(206, 69, 69, .14); color: var(--u-red); }
-.fx-bars { display: flex; align-items: flex-end; gap: 6px; height: 160px; padding: 10px 4px 0; overflow-x: auto; }
-.fx-bar-col { flex: 1 1 24px; min-width: 24px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.fx-bar-pair { display: flex; align-items: flex-end; gap: 2px; height: 120px; width: 100%; justify-content: center; }
+.fx-uh-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; max-width: 960px; margin: 0 auto 18px; }
+.fx-uh-tile { padding: 12px 14px; border: 1px solid var(--u-div); border-radius: 8px; background: var(--u-card, transparent); }
+.fx-uh-tile .fx-stat-k { font-size: 12px; color: var(--u-t2); }
+.fx-uh-tile .fx-stat-v { margin-top: 8px; font-size: 17px; font-weight: 600; color: var(--u-t1); font-variant-numeric: tabular-nums; }
+.fx-uh-tile .fx-stat-s { margin-top: 4px; font-size: 11px; color: var(--u-t3); font-variant-numeric: tabular-nums; }
+.fx-uh-dn { color: #16a34a; }
+.fx-uh-up { color: #2563eb; }
+.fx-bars { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding: 12px 4px 0; overflow-x: auto; }
+.fx-bar-col { position: relative; flex: 1 1 24px; min-width: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fx-bar-col:hover .fx-bar-tip { opacity: 1; transform: translate(-50%, 0); pointer-events: none; }
+.fx-bar-tip { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 4px); margin-bottom: 6px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--u-div); background: var(--u-card, #ffffff); color: var(--u-t1); font-size: 11px; line-height: 1.35; white-space: nowrap; opacity: 0; transition: opacity .12s, transform .12s; z-index: 6; pointer-events: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .08); }
+.fx-bar-pair { display: flex; align-items: flex-end; gap: 2px; height: 135px; width: 100%; justify-content: center; }
 .fx-bar-pair i { display: block; width: 8px; border-radius: 2px 2px 0 0; min-height: 2px; }
-.fx-bar-pair i.dn { background: var(--u-green); }
-.fx-bar-pair i.up { background: var(--u-blue); }
-.fx-bar-stack { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 24px; height: 120px; }
-.fx-bar-stack i { display: block; width: 100%; }
-.fx-bar-stack i.up { background: var(--u-blue); border-radius: 3px 3px 0 0; }
-.fx-bar-stack i.dn { background: var(--u-green); border-radius: 2px 2px 0 0; }
-.fx-bar-lbl { font-size: 10px; color: var(--u-t3); white-space: nowrap; }
-.fx-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--u-t2); }
-.fx-legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+.fx-bar-pair i.dn { background: #16a34a; }
+.fx-bar-pair i.up { background: #2563eb; }
+.fx-bar-stack { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 28px; height: 135px; }
+.fx-bar-stack i { display: block; width: 100%; transition: height .3s; }
+.fx-bar-stack i.up { background: #2563eb; border-radius: 4px 4px 0 0; }
+.fx-bar-stack i.dn { background: #16a34a; border-radius: 2px 2px 0 0; }
+.fx-bar-lbl { font-size: 11px; color: var(--u-t3); white-space: nowrap; height: 15px; }
+.fx-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-size: 12px; color: var(--u-t2); }
+.fx-legend i { display: inline-block; width: 10px; height: 4px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
 .fx-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .fx-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--u-t2); }
 .fx-field input, .fx-field select { width: 100%; box-sizing: border-box; }

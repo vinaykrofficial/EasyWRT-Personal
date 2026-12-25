@@ -610,17 +610,29 @@ return view.extend({
 			this.usageEditing = false;
 			this.loadUsage();
 		};
+		const tile = (lbl, p) => E('div', { class: 'fx-uh-tile' }, [
+			E('div', { class: 'fx-stat-k' }, [lbl]),
+			E('div', { class: 'fx-stat-v' }, [p ? data.fmtBytes(p.rx + p.tx) : '—']),
+			E('div', { class: 'fx-stat-s' }, p ? [
+				E('span', { class: 'fx-uh-dn' }, [`↓ ${data.fmtBytes(p.rx)}`]), ' · ',
+				E('span', { class: 'fx-uh-up' }, [`↑ ${data.fmtBytes(p.tx)}`])
+			] : ['—'])
+		]);
+		const hasData = vn.installed && series.length > 0;
 		dom.content(this.body, [
 			E('div', { class: 'fx-head' }, [
 				E('div', {}, [E('h2', {}, [_('Usage History')]), E('p', {}, [_('How much data your internet and your devices have used over time.')])]),
-				vn.installed && series.length ? E('button', { type: 'button', class: 'btn', click: () => downloadCsv(`usage-${this.usageSpan}.csv`, [['period', 'download_bytes', 'upload_bytes', 'total_bytes'], ...series.map((p) => [p.label, p.rx, p.tx, p.rx + p.tx])]) }, [_('Export CSV')]) : ''
+				hasData ? E('button', { type: 'button', class: 'btn', click: () => downloadCsv(`usage-${this.usageSpan}.csv`, [['period', 'download_bytes', 'upload_bytes', 'total_bytes'], ...series.map((p) => [p.label, p.rx, p.tx, p.rx + p.tx])]) }, [_('Export CSV')]) : ''
 			]),
 			card(_('Internet usage'), E('div', { class: 'fx-actions' }, [
-				E('span', { class: 'fx-sub' }, [vn.iface || (vn.installed ? _('vnstat2') : _('not installed'))]),
+				E('span', { class: 'fx-sub' }, [vn.iface || (vn.installed ? _('vnstat2') : 'vnstat')]),
 				vn.installed && vn.avail.length ? E('button', { type: 'button', class: 'btn sm', click: () => { this.usageEditing = !this.usageEditing; this.drawUsage(); } }, [this.usageEditing ? _('Hide interfaces') : _('Interfaces')]) : ''
 			]), [
-				!vn.installed ? E('p', { class: 'fx-note' }, [_('Install vnstat2 to keep a history of internet data usage across reboots.')]) : '',
-				vn.installed && (this.usageEditing || (!vn.tracked.length && !series.length)) ? E('div', { style: 'margin-bottom:12px' }, [
+				!vn.installed ? E('div', { class: 'fx-actions', style: 'justify-content:space-between;margin-bottom:14px' }, [
+					E('p', { class: 'fx-note' }, [_('Install the vnstat2 (or vnstat) package to keep a history of internet data use across reboots.')]),
+					E('a', { class: 'btn sm primary', href: L.url('admin/system/package-manager') }, [_('Open Software ›')])
+				]) : '',
+				vn.installed && (this.usageEditing || (!vn.tracked.length && !series.length)) ? E('div', { style: 'margin-bottom:14px' }, [
 					E('div', { class: 'fx-ifaces' }, vn.avail.map((n) => E('button', {
 						type: 'button', class: this.pickedIfaces.includes(n) ? 'on' : '',
 						click: () => {
@@ -630,18 +642,30 @@ return view.extend({
 					}, [n]))),
 					E('div', { class: 'fx-actions', style: 'margin-top:8px' }, [E('button', { type: 'button', class: 'btn sm primary', disabled: !this.pickedIfaces.length ? '' : null, click: saveVn }, [_('Save & restart vnstat')])])
 				]) : '',
-				vn.installed && series.length ? E('div', { class: 'fx-grid', style: 'margin-bottom:12px' }, totals.map(([lbl, p]) =>
-					statCard(lbl, data.fmtBytes(p.rx + p.tx), '', `↓ ${data.fmtBytes(p.rx)} · ↑ ${data.fmtBytes(p.tx)}`))) : '',
-				vn.installed && series.length ? E('div', { style: 'display:flex;justify-content:center;margin-bottom:10px' }, [
+				E('div', { class: 'fx-uh-tiles' }, totals.map(([lbl, p]) => tile(lbl, hasData ? p : null))),
+				E('div', { style: 'display:flex;justify-content:center;margin:0 auto 10px' }, [
 					cui.cap([{ id: 'days', label: _('Daily') }, { id: 'weeks', label: _('Weekly') }, { id: 'months', label: _('Monthly') }, { id: 'years', label: _('Yearly') }], this.usageSpan, (s) => { this.usageSpan = s; this.drawUsage(); }, 'u-cap-sm')
-				]) : '',
-				vn.installed && series.length ? E('div', { class: 'fx-bars' }, series.map((p, idx) => E('div', { class: 'fx-bar-col', title: `${p.label}: ↓ ${data.fmtBytes(p.rx)} · ↑ ${data.fmtBytes(p.tx)}` }, [
+				]),
+				E('div', { class: 'fx-legend', style: 'margin-bottom:12px' }, [
+					E('span', {}, [E('i', { style: 'background:#16a34a' }), _('Download')]),
+					E('span', {}, [E('i', { style: 'background:#2563eb' }), _('Upload')])
+				]),
+				hasData ? E('div', { class: 'fx-bars' }, series.map((p, idx) => E('div', { class: 'fx-bar-col' }, [
+					E('div', { class: 'fx-bar-tip' }, [
+						E('strong', {}, [`${p.label} · ${data.fmtBytes(p.rx + p.tx)}`]),
+						E('br'),
+						E('span', { class: 'fx-uh-dn' }, [`↓ ${data.fmtBytes(p.rx)}`]), ' · ',
+						E('span', { class: 'fx-uh-up' }, [`↑ ${data.fmtBytes(p.tx)}`])
+					]),
 					E('div', { class: 'fx-bar-stack' }, [
 						E('i', { class: 'up', style: `height:${Math.round(p.tx / peak * 100)}%` }),
-						E('i', { class: 'dn', style: `height:${Math.max(p.rx ? 2 : 0, Math.round(p.rx / peak * 100))}%` })
+						E('i', { class: 'dn', style: `height:${Math.max(p.rx ? 1 : 0, Math.round(p.rx / peak * 100))}%` })
 					]),
 					E('span', { class: 'fx-bar-lbl' }, [series.length > 14 && idx % 2 === 1 ? '' : p.label])
-				]))) : (vn.installed ? E('p', { class: 'fx-note' }, [_('Waiting for vnstatd to record its first sample.')]) : '')
+				]))) : (vn.installed ? E('div', { class: 'fx-actions', style: 'justify-content:center;padding:24px 0' }, [
+					E('p', { class: 'fx-note' }, [_('Waiting for vnstatd to record its first sample (updates every few minutes).')]),
+					E('button', { type: 'button', class: 'btn sm', click: () => this.loadUsage() }, [_('Refresh')])
+				]) : '')
 			].filter(Boolean)),
 			card(_('By device'), E('span', { class: 'fx-sub' }, ['nlbwmon']), [
 				!dev.installed ? E('p', { class: 'fx-note' }, [_('Install the nlbwmon package to see how much each device has used.')]) :
