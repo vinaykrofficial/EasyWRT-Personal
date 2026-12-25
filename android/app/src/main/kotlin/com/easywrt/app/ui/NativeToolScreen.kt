@@ -512,32 +512,182 @@ fun NativeToolScreen(
                 }
             }
 
+            NativeTool.ROUTING -> {
+                item {
+                    OutlinedTextField(
+                        value = searchQ,
+                        onValueChange = { searchQ = it },
+                        placeholder = { Text("Filter destination, gateway or interface…", fontSize = 13.sp) },
+                        leadingIcon = { Icon(UnifiIcons.Search, contentDescription = null, tint = c.text3, modifier = Modifier.size(18.dp)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                val routeRows = rawText.lineSequence()
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && (searchQ.isBlank() || it.contains(searchQ, ignoreCase = true)) }
+                    .map { line ->
+                        val parts = line.split(Regex("\\s+"))
+                        val dst = parts.firstOrNull().orEmpty()
+                        val via = parts.indexOf("via").takeIf { it >= 0 }?.let { parts.getOrNull(it + 1) }.orEmpty()
+                        val dev = parts.indexOf("dev").takeIf { it >= 0 }?.let { parts.getOrNull(it + 1) }.orEmpty()
+                        val src = parts.indexOf("src").takeIf { it >= 0 }?.let { parts.getOrNull(it + 1) }.orEmpty()
+                        val tbl = parts.indexOf("table").takeIf { it >= 0 }?.let { parts.getOrNull(it + 1) } ?: "main"
+                        val metric = parts.indexOf("metric").takeIf { it >= 0 }?.let { parts.getOrNull(it + 1) }.orEmpty()
+                        Triple(dst to tbl, via to src, dev to metric)
+                    }.toList()
+
+                if (loading) {
+                    item { SectionCard { Text("Loading routing table…", color = c.text3, fontSize = 12.sp) } }
+                } else if (routeRows.isEmpty()) {
+                    item { SectionCard { Text("No matching routes.", color = c.text3, fontSize = 12.sp) } }
+                } else {
+                    val grouped = routeRows.groupBy { it.first.second }
+                    grouped.forEach { (table, list) ->
+                        item {
+                            SectionCard(
+                                title = "Table: ${table.replaceFirstChar { it.uppercase() }} (${list.size})",
+                                trailing = {
+                                    TextButton(onClick = { loadTool() }, contentPadding = PaddingValues(0.dp)) {
+                                        Text("Refresh", color = c.blue, fontSize = 12.sp)
+                                    }
+                                }
+                            ) {
+                                list.forEachIndexed { idx, (dstTbl, viaSrc, devMetric) ->
+                                    val (dst, _) = dstTbl
+                                    val (via, src) = viaSrc
+                                    val (dev, metric) = devMetric
+                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = dst,
+                                                color = if (dst == "default") c.blue else c.text1,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (dev.isNotBlank()) {
+                                                Text(
+                                                    text = dev,
+                                                    color = c.green,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier
+                                                        .background(c.green.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+                                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.height(3.dp))
+                                        val details = buildList {
+                                            if (via.isNotBlank()) add("via $via")
+                                            if (src.isNotBlank()) add("src $src")
+                                            if (metric.isNotBlank()) add("metric $metric")
+                                        }.joinToString(" · ")
+                                        if (details.isNotBlank()) {
+                                            Text(details, color = c.text2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                    if (idx < list.lastIndex) HorizontalDivider(color = c.border, thickness = 0.6.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             NativeTool.ADBLOCK -> {
                 item {
                     val ab = snap.adblock
                     SectionCard(
                         title = "adblock-lean-plus",
-                        trailing = { StatusDot(if (ab.running) c.green else c.amber, 8) }
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StatusDot(if (ab.running) c.green else c.amber, 8)
+                                Text(
+                                    if (ab.running) "Active" else ab.state.ifBlank { "Stopped" },
+                                    color = if (ab.running) c.green else c.amber,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     ) {
-                        KvRow("Status", if (ab.running) "Active" else ab.state.ifBlank { "Stopped" }, if (ab.running) c.green else c.amber)
-                        KvRow("Queries (24h)", "${ab.totalQueries}")
-                        KvRow("Blocked (24h)", "${ab.blockedQueries} (${ab.blockedPct}%)", c.red)
-                        KvRow("Blocklist entries", "${ab.blocklistEntries}")
-                        KvRow("Lists", "${ab.listsCount}")
-                        KvRow("DNS latency", if (ab.avgLatencyUs > 0) "${ab.avgLatencyUs} µs" else "-", showDivider = false)
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("restart" to "Restart", "pause" to "Pause", "resume" to "Resume", "reload" to "Update").forEach { (cmd, label) ->
+                        ProgressMetric(
+                            label = "Blocked ratio (24h)",
+                            valueText = "${ab.blockedPct}% (${ab.blockedQueries} / ${ab.totalQueries})",
+                            fraction = if (ab.totalQueries > 0) ab.blockedQueries.toFloat() / ab.totalQueries else 0f,
+                            barColor = c.red
+                        )
+                    }
+                }
+                item {
+                    val ab = snap.adblock
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MetricTile("Queries (24h)", "${ab.totalQueries}", c.text1, Modifier.weight(1f))
+                            MetricTile("Blocked (24h)", "${ab.blockedQueries}", c.red, Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            MetricTile("Blocklist entries", "${ab.blocklistEntries}", c.blue, Modifier.weight(1f))
+                            MetricTile("DNS latency", if (ab.avgLatencyUs > 0) "${ab.avgLatencyUs} µs" else "—", c.green, Modifier.weight(1f))
+                        }
+                    }
+                }
+                if (snap.adblock.qSeries.isNotEmpty()) {
+                    item {
+                        val ab = snap.adblock
+                        val maxQ = ab.qSeries.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+                        SectionCard(title = "24-Hour Query Activity") {
+                            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
+                                val n = ab.qSeries.size
+                                val slot = size.width / n
+                                val bw = (slot * 0.65f).coerceAtLeast(3f)
+                                for (i in 0 until n) {
+                                    val qh = size.height * (ab.qSeries[i].toFloat() / maxQ)
+                                    val bh = size.height * ((ab.bSeries.getOrNull(i) ?: 0L).toFloat() / maxQ)
+                                    val x = i * slot
+                                    drawRoundRect(c.blue.copy(alpha = 0.25f), androidx.compose.ui.geometry.Offset(x, size.height - qh), androidx.compose.ui.geometry.Size(bw, qh), androidx.compose.ui.geometry.CornerRadius(4f, 4f))
+                                    drawRoundRect(c.red.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(x, size.height - bh), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(4f, 4f))
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    SectionCard(title = "Service Controls · ${snap.adblock.listsCount} active lists") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                                    onClick = { scope.launch { client.runAdblockAction("restart"); statusMsg = "Restarted adblock-lean-plus"; onRefreshSnap() } }
+                                ) { Text("Restart", fontSize = 12.sp) }
                                 OutlinedButton(
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    onClick = {
-                                        scope.launch {
-                                            client.runAdblockAction(cmd)
-                                            statusMsg = "Sent $label to adblock-lean-plus"
-                                            onRefreshSnap()
-                                        }
-                                    }
-                                ) { Text(label, fontSize = 11.sp) }
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    onClick = { scope.launch { client.runAdblockAction("reload"); statusMsg = "Updating blocklists…"; onRefreshSnap() } }
+                                ) { Text("Update", fontSize = 12.sp) }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    onClick = { scope.launch { client.runAdblockAction("pause"); statusMsg = "Paused adblock-lean-plus"; onRefreshSnap() } }
+                                ) { Text("Pause", color = c.amber, fontSize = 12.sp) }
+                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    onClick = { scope.launch { client.runAdblockAction("resume"); statusMsg = "Resumed adblock-lean-plus"; onRefreshSnap() } }
+                                ) { Text("Resume", color = c.green, fontSize = 12.sp) }
                             }
                         }
                     }
@@ -899,48 +1049,92 @@ fun NativeToolScreen(
                     var latest by remember { mutableStateOf<SpeedTestResult?>(history.firstOrNull()) }
                     var err by remember { mutableStateOf<String?>(null) }
                     val df = remember { SimpleDateFormat("MMM d, HH:mm", Locale.US) }
+                    val speedMbps = latest?.downMbps ?: 0.0
+                    val gaugeColor = when {
+                        speedMbps >= 100.0 -> c.green
+                        speedMbps >= 25.0 -> c.blue
+                        speedMbps > 0.0 -> c.amber
+                        else -> c.text3
+                    }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionCard(title = "Router WAN Speed Test") {
-                            Text(
-                                text = latest?.let { String.format(Locale.US, "%.1f Mbps", it.downMbps) } ?: "—",
-                                color = c.blue,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = latest?.let { "Last run ${df.format(Date(it.timeMs))} · ${it.server}" } ?: "Measures download throughput directly from your router.",
-                                color = c.text2,
-                                fontSize = 12.sp
-                            )
-                            if (!err.isNullOrBlank()) {
-                                Spacer(Modifier.height(6.dp))
-                                Text(err.orEmpty(), color = c.red, fontSize = 12.sp)
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                enabled = !running,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = c.blue),
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    scope.launch {
-                                        running = true
-                                        err = null
-                                        val res = client.runSpeedTest()
-                                        running = false
-                                        res.onSuccess {
-                                            store.addSpeedResult(it)
-                                            latest = it
-                                            history = store.loadSpeedHistory()
-                                        }.onFailure { err = it.message }
+                            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(modifier = Modifier.size(168.dp), contentAlignment = Alignment.Center) {
+                                    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val stroke = 14.dp.toPx()
+                                        val inset = stroke / 2f
+                                        val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+                                        drawArc(
+                                            color = c.surfaceAlt,
+                                            startAngle = 140f,
+                                            sweepAngle = 260f,
+                                            useCenter = false,
+                                            topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                                            size = arcSize,
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                        )
+                                        val frac = (speedMbps / 500.0).toFloat().coerceIn(0f, 1f)
+                                        if (frac > 0f) {
+                                            drawArc(
+                                                color = gaugeColor,
+                                                startAngle = 140f,
+                                                sweepAngle = 260f * frac,
+                                                useCenter = false,
+                                                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                                                size = arcSize,
+                                                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                            )
+                                        }
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        if (running) {
+                                            CircularProgressIndicator(color = c.blue, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+                                        } else {
+                                            Text(
+                                                text = latest?.let { String.format(Locale.US, "%.1f", it.downMbps) } ?: "—",
+                                                color = c.text1,
+                                                fontSize = 32.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text("Mbps", color = c.text3, fontSize = 12.sp)
+                                        }
                                     }
                                 }
-                            ) {
-                                Text(if (running) "Testing download speed…" else "Run Speed Test")
+                                Text(
+                                    text = latest?.let { "Last run ${df.format(Date(it.timeMs))} · ${it.server}" } ?: "Cloudflare 10 MB download probe",
+                                    color = c.text2,
+                                    fontSize = 12.sp
+                                )
+                                if (!err.isNullOrBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(err.orEmpty(), color = c.red, fontSize = 12.sp)
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                Button(
+                                    enabled = !running,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                                    onClick = {
+                                        scope.launch {
+                                            running = true
+                                            err = null
+                                            val res = client.runSpeedTest()
+                                            running = false
+                                            res.onSuccess {
+                                                store.addSpeedResult(it)
+                                                latest = it
+                                                history = store.loadSpeedHistory()
+                                            }.onFailure { err = it.message }
+                                        }
+                                    }
+                                ) {
+                                    Text(if (running) "Testing download speed…" else "Run Speed Test", fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                         if (history.isNotEmpty()) {
-                            SectionCard(title = "History") {
+                            SectionCard(title = "Recent Results (${history.size})") {
                                 history.forEachIndexed { idx, r ->
                                     KvRow(df.format(Date(r.timeMs)), String.format(Locale.US, "%.1f Mbps", r.downMbps), c.green, idx < history.lastIndex)
                                 }
@@ -1013,32 +1207,92 @@ fun NativeToolScreen(
             NativeTool.CONSOLE -> {
                 item {
                     var cmd by remember { mutableStateOf("uptime && free -m") }
+                    var lastCmd by remember { mutableStateOf("") }
                     var out by remember { mutableStateOf("") }
                     var running by remember { mutableStateOf(false) }
-                    SectionCard(title = "Router Shell Console") {
-                        OutlinedTextField(
-                            value = cmd,
-                            onValueChange = { cmd = it },
-                            label = { Text("Command") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            enabled = !running && cmd.isNotBlank(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = c.blue),
-                            onClick = {
-                                scope.launch {
-                                    running = true
-                                    out = client.runConsoleCommand(cmd.trim())
-                                    running = false
+                    val quickCmds = listOf("uptime", "free -m", "df -h", "ip -br a", "wg show", "logread -l 20")
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionCard(title = "Quick Commands") {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                quickCmds.take(3).forEach { qc ->
+                                    OutlinedButton(
+                                        modifier = Modifier.weight(1f).height(32.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        onClick = { cmd = qc }
+                                    ) { Text(qc, fontSize = 11.sp, maxLines = 1) }
                                 }
                             }
-                        ) { Text(if (running) "Running…" else "Run Command") }
-                        if (out.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                quickCmds.drop(3).forEach { qc ->
+                                    OutlinedButton(
+                                        modifier = Modifier.weight(1f).height(32.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                        onClick = { cmd = qc }
+                                    ) { Text(qc, fontSize = 11.sp, maxLines = 1) }
+                                }
+                            }
+                        }
+                        SectionCard(title = "Router Shell Console") {
+                            OutlinedTextField(
+                                value = cmd,
+                                onValueChange = { cmd = it },
+                                label = { Text("Command") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Spacer(Modifier.height(10.dp))
-                            MonoBlock(out)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    enabled = !running && cmd.isNotBlank(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        scope.launch {
+                                            running = true
+                                            lastCmd = cmd.trim()
+                                            out = client.runConsoleCommand(lastCmd)
+                                            running = false
+                                        }
+                                    }
+                                ) { Text(if (running) "Running…" else "Run Command") }
+                                if (out.isNotBlank()) {
+                                    OutlinedButton(
+                                        shape = RoundedCornerShape(10.dp),
+                                        onClick = { out = ""; lastCmd = "" }
+                                    ) { Text("Clear", color = c.text2) }
+                                }
+                            }
+                        }
+                        if (out.isNotBlank()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = androidx.compose.ui.graphics.Color(0xFF0D1117)
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "$ $lastCmd",
+                                        color = androidx.compose.ui.graphics.Color(0xFF10B981),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    HorizontalDivider(color = androidx.compose.ui.graphics.Color(0xFF21262D), thickness = 0.75.dp)
+                                    Text(
+                                        text = out,
+                                        color = androidx.compose.ui.graphics.Color(0xFFE6EDF3),
+                                        fontSize = 11.sp,
+                                        lineHeight = 16.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1152,6 +1406,22 @@ fun NativeToolScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val c = LocalEasyWRTColors.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = c.surface,
+        border = androidx.compose.foundation.BorderStroke(0.75.dp, c.border)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = c.text3, fontSize = 11.sp)
+            Text(value, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
