@@ -21,6 +21,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -229,6 +231,8 @@ private fun MainShell(
     var isRefreshing by remember { mutableStateOf(false) }
     var activeTool by remember { mutableStateOf<NativeTool?>(null) }
     var settingsTab by remember { mutableIntStateOf(0) } // 0 = Admin Settings, 1 = Advanced (LuCI)
+    val adminListState = rememberLazyListState()
+    val luciListState = rememberLazyListState()
     var snap by remember { mutableStateOf(DashboardSnapshot()) }
     var sourceTab by remember { mutableIntStateOf(0) }
     var rangeTab by remember { mutableIntStateOf(0) }
@@ -536,6 +540,8 @@ private fun MainShell(
                             snap = snap,
                             sectionTab = settingsTab,
                             onSectionTab = { settingsTab = it },
+                            adminListState = adminListState,
+                            luciListState = luciListState,
                             themeMode = themeMode,
                             onThemeMode = onThemeMode,
                             onToggleWifi = { section, enabled ->

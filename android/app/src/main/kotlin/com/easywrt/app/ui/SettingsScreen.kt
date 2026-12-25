@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,6 +46,8 @@ fun SettingsScreen(
     snap: DashboardSnapshot,
     sectionTab: Int,
     onSectionTab: (Int) -> Unit,
+    adminListState: LazyListState = rememberLazyListState(),
+    luciListState: LazyListState = rememberLazyListState(),
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
     onToggleWifi: (String, Boolean) -> Unit,
@@ -91,6 +95,7 @@ fun SettingsScreen(
             label = "settingsTab"
         ) { currentTab ->
             LazyColumn(
+                state = if (currentTab == 0) adminListState else luciListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -251,7 +256,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "EasyWRT-Personal · v1.2.1",
+                                    text = "EasyWRT-Personal · v1.2.2",
                                     color = c.text2,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
