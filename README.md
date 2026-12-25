@@ -1,47 +1,80 @@
 <div align="center">
 
-<svg width="84" height="84" viewBox="0 0 108 108" xmlns="http://www.w3.org/2000/svg">
-  <rect width="108" height="108" rx="26" fill="#006fff"/>
-  <path d="M28 50 A30 30 0 0 1 80 50" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="6" stroke-linecap="round"/>
-  <path d="M36 57 A20 20 0 0 1 72 57" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round"/>
-  <rect x="32" y="66" width="44" height="16" rx="7" fill="#fff"/>
-  <circle cx="43" cy="74" r="2.5" fill="#006fff"/>
-  <circle cx="51" cy="74" r="2.5" fill="#10b981"/>
-</svg>
+<img src="docs/logo.svg" width="84" height="84" alt="EasyWRT-Personal logo" />
 
 # EasyWRT-Personal
 
-**A modern, UniFi-inspired OpenWrt web interface + native Jetpack Compose Android companion app.**
+**UniFi-inspired OpenWrt web interface and native Jetpack Compose Android companion app.**
 
-[![Release](https://img.shields.io/github/v/release/vinaykrofficial/EasyWRT-Personal?label=OpenWrt%20Theme&color=006fff)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/latest)
-[![Android](https://img.shields.io/badge/Android-Jetpack%20Compose-10b981)](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.1.1)
-[![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
+<p>
+  <a href="https://vinaykrofficial.github.io/EasyWRT-Personal/demo/">
+    <img src="https://img.shields.io/badge/Live_Demo-Launch-006fff?style=for-the-badge" alt="Launch Live Demo" />
+  </a>
+  <a href="https://vinaykrofficial.github.io/EasyWRT-Personal/">
+    <img src="https://img.shields.io/badge/Landing_Page-Visit-1f2937?style=for-the-badge" alt="Visit Landing Page" />
+  </a>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/releases/download/android-v1.1.1/EasyWRT-Android-v1.1.1.apk">
+    <img src="https://img.shields.io/badge/Download_APK-v1.1.1-10b981?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK v1.1.1" />
+  </a>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/releases">
+    <img src="https://img.shields.io/badge/Releases-Browse-4b5563?style=for-the-badge&logo=github&logoColor=white" alt="All Releases" />
+  </a>
+</p>
 
-[**Landing Page & Demo**](https://vinaykrofficial.github.io/EasyWRT-Personal/) · [**Latest Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases) · [**Quick Install**](#install-on-openwrt) · [**Android App**](#android-companion-app)
+<p>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/releases">
+    <img src="https://img.shields.io/github/downloads/vinaykrofficial/EasyWRT-Personal/total?style=flat-square&color=10b981&label=Total%20Downloads" alt="Total Downloads" />
+  </a>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.1.1">
+    <img src="https://img.shields.io/github/downloads/vinaykrofficial/EasyWRT-Personal/android-v1.1.1/total?style=flat-square&color=006fff&label=APK%20Downloads" alt="Android APK Downloads" />
+  </a>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/releases/latest">
+    <img src="https://img.shields.io/github/v/release/vinaykrofficial/EasyWRT-Personal?style=flat-square&color=006fff&label=Latest" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/stargazers">
+    <img src="https://img.shields.io/github/stars/vinaykrofficial/EasyWRT-Personal?style=flat-square&color=f59e0b" alt="GitHub Stars" />
+  </a>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/commits/main">
+    <img src="https://img.shields.io/github/last-commit/vinaykrofficial/EasyWRT-Personal?style=flat-square&color=6366f1" alt="Last Commit" />
+  </a>
+  <a href="LICENSE.md">
+    <img src="https://img.shields.io/github/license/vinaykrofficial/EasyWRT-Personal?style=flat-square&color=475569" alt="License" />
+  </a>
+</p>
+
+<p>
+  <a href="#features">Features</a> ·
+  <a href="#web-interface">Web UI</a> ·
+  <a href="#android-companion-app">Android App</a> ·
+  <a href="#install-on-openwrt">Install</a> ·
+  <a href="#credits">Credits</a>
+</p>
 
 </div>
 
 ---
 
-## Highlights
+## Features
 
 | Feature | Web UI | Android App |
 | :--- | :---: | :---: |
 | Live `5m` + `1h / 1D / 1W / 1M` Internet & WiFi graphs (Avg & Peak) | Yes | Yes |
 | Speed-scaled animated **Topology** tree | Yes | Yes |
-| **Client Devices** with brand logos & continuous live speeds | Yes | Yes |
+| **Client Devices** with brand icons & continuous live speeds | Yes | Yes |
 | **adblock-lean-plus** 24h stats, sparklines & controls | Yes | Yes |
 | **Flux Traffic & SQM** live monitor & usage history | Yes | Yes |
-| **AirView** spectrum & channel scan | — | Yes |
-| **MultiWAN (`mwan3`)** automatic status widget | — | Yes |
 | **WireGuard & Tailscale** structured VPN cards | Yes | Yes |
 | **Software & Packages** (`Installed` / `Available` / `Updates`) | Yes | Yes |
-| **Light / Dark / AMOLED** themes & **90/120 Hz** support | Light / Dark | Light / Dark / AMOLED |
-| **In-app GitHub APK Updater** with styled release notes & cleanup | — | Yes |
+| **AirView** spectrum & channel scan | — | Yes |
+| **MultiWAN (`mwan3`)** automatic status widget | — | Yes |
+| **Themes & display** (`Light / Dark / AMOLED`, 90/120 Hz) | Light / Dark | Light / Dark / AMOLED |
+| **In-app APK updater** with release notes & cleanup | — | Yes |
 
 ---
 
-## Web Interface Screenshots
+## Web Interface
+
+> Try it without a router in the [**interactive read-only web demo**](https://vinaykrofficial.github.io/EasyWRT-Personal/demo/).
 
 | Animated Topology | Client Devices |
 | :---: | :---: |
@@ -53,7 +86,7 @@
 
 ---
 
-## Android Companion App Screenshots
+## Android Companion App
 
 | Dashboard | Topology | Client Devices |
 | :---: | :---: | :---: |
@@ -63,39 +96,46 @@
 | :---: | :---: | :---: |
 | ![VPN](docs/screenshots/app-vpn.jpg) | ![Bandwidth](docs/screenshots/app-bandwidth.jpg) | ![Software](docs/screenshots/app-software.jpg) |
 
+### Install Android App (Android 8.0+)
+
+<p>
+  <a href="https://github.com/vinaykrofficial/EasyWRT-Personal/releases/download/android-v1.1.1/EasyWRT-Android-v1.1.1.apk">
+    <img src="https://img.shields.io/badge/Download-EasyWRT--Android--v1.1.1.apk-10b981?style=for-the-badge&logo=android&logoColor=white" alt="Download EasyWRT-Android-v1.1.1.apk" />
+  </a>
+</p>
+
+1. Download and install **`EasyWRT-Android-v1.1.1.apk`** from the button above (or [Releases](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.1.1)).
+2. Sign in with your router IP, username, and password — connects directly over OpenWrt `ubus` JSON-RPC with no extra backend.
+3. Update anytime from **Settings → App Updates**.
+
 ---
 
 ## Install on OpenWrt
 
-Works on both **APK** (OpenWrt snapshot / 25+) and **OPKG** (stable) builds over SSH:
+Supports both **APK** (OpenWrt snapshot / 25+) and **OPKG** (stable) builds over SSH:
 
 ```sh
 wget -O /tmp/easywrt-install.sh https://raw.githubusercontent.com/vinaykrofficial/EasyWRT-Personal/main/install.sh && sh /tmp/easywrt-install.sh
 ```
 
-After upgrading, run `easywrt-services start` so `collectd` starts archiving WiFi throughput:
+After upgrading, start `collectd` so WiFi throughput history is archived:
 
 ```sh
 /usr/libexec/easywrt-services start
 ```
 
-### Remove from OpenWrt
+<details>
+<summary><strong>Uninstall from OpenWrt</strong></summary>
 
 ```sh
-# On APK-based OpenWrt:
+# APK-based OpenWrt:
 apk del luci-theme-easywrt
 
-# On OPKG-based OpenWrt:
+# OPKG-based OpenWrt:
 opkg remove luci-theme-easywrt
 ```
 
----
-
-## Android Companion App
-
-1. Download **`EasyWRT-Android-v1.1.1.apk`** from [**Releases**](https://github.com/vinaykrofficial/EasyWRT-Personal/releases/tag/android-v1.1.1).
-2. Install on your phone and sign in with your router IP, username, and password (direct OpenWrt `ubus` JSON-RPC — no extra backend required).
-3. Future updates can be checked, downloaded, installed, and cleaned up right from **Settings → App Updates**.
+</details>
 
 ---
 
@@ -103,4 +143,4 @@ opkg remove luci-theme-easywrt
 
 Built on [wpfyorg/EasyWRT](https://github.com/wpfyorg/EasyWRT), [d1-m4ss/adblock-lean-plus](https://github.com/d1-m4ss/adblock-lean-plus), and [ipankajkumar93/flux](https://github.com/ipankajkumar93/flux).
 
-> Crafted with care for clean, fast, effortless OpenWrt control. Huge kudos to the developer for building something this sharp and dependable.
+Licensed under the [Apache-2.0 License](LICENSE.md).
