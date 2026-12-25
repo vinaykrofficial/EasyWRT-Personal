@@ -1,11 +1,15 @@
 package com.easywrt.app
 
+import android.app.KeyguardManager
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -15,12 +19,14 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +35,7 @@ import com.easywrt.app.ui.*
 import com.easywrt.app.ui.theme.EasyWRTTheme
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import com.easywrt.app.ui.theme.ThemeMode
+import com.easywrt.app.widget.EasyWrtWidgetProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -68,10 +75,29 @@ class MainActivity : ComponentActivity() {
 private fun EasyWRTApp(store: EasyWrtStore) {
     var themeMode by remember { mutableStateOf(store.loadThemeMode()) }
     var config by remember { mutableStateOf(store.loadConfig()) }
+    var profiles by remember { mutableStateOf(store.loadProfiles()) }
+    var appLockEnabled by remember { mutableStateOf(store.isAppLockEnabled()) }
+    var alertsEnabled by remember { mutableStateOf(store.isAlertsEnabled()) }
+    var unlocked by remember { mutableStateOf(!store.isAppLockEnabled()) }
     var client by remember { mutableStateOf<UbusClient?>(null) }
     var isConnecting by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf<String?>(null) }
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK) unlocked = true
+    }
+
+    // Prompt biometric / PIN unlock if enabled
+    LaunchedEffect(appLockEnabled, unlocked) {
+        if (appLockEnabled && !unlocked) {
+            val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            @Suppress("DEPRECATION")
+            val intent = km?.createConfirmDeviceCredentialIntent("Unlock EasyWRT", "Verify your identity to access your router")
+            if (intent != null) unlockLauncher.launch(intent) else unlocked = true
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (config.password.isNotBlank() && client == null) {
@@ -87,6 +113,28 @@ private fun EasyWRTApp(store: EasyWrtStore) {
     EasyWRTTheme(mode = themeMode) {
         val c = LocalEasyWRTColors.current
         Surface(modifier = Modifier.fillMaxSize(), color = c.bg) {
+            if (appLockEnabled && !unlocked) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(UnifiIcons.Shield, contentDescription = null, tint = c.blue, modifier = Modifier.size(48.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("EasyWRT Locked", color = c.text1, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = {
+                            val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                            @Suppress("DEPRECATION")
+                            val intent = km?.createConfirmDeviceCredentialIntent("Unlock EasyWRT", "Verify your identity to access your router")
+                            if (intent != null) unlockLauncher.launch(intent) else unlocked = true
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = c.blue)
+                    ) { Text("Unlock") }
+                }
+                return@Surface
+            }
             val activeClient = client
             if (activeClient == null) {
                 LoginScreen(
@@ -103,6 +151,7 @@ private fun EasyWRTApp(store: EasyWrtStore) {
                             res.onSuccess {
                                 config = next
                                 store.saveConfig(next)
+                                profiles = store.loadProfiles()
                                 client = u
                             }.onFailure {
                                 loginError = it.message ?: "Connection failed"
@@ -113,11 +162,36 @@ private fun EasyWRTApp(store: EasyWrtStore) {
             } else {
                 MainShell(
                     config = config,
+                    profiles = profiles,
+                    onSwitchProfile = { nextCfg ->
+                        scope.launch {
+                            val u = UbusClient(nextCfg)
+                            u.login().onSuccess {
+                                config = nextCfg
+                                store.saveConfig(nextCfg)
+                                client = u
+                            }
+                        }
+                    },
+                    onAddProfile = {
+                        client = null
+                        loginError = null
+                    },
                     client = activeClient,
                     themeMode = themeMode,
                     onThemeMode = {
                         themeMode = it
                         store.saveThemeMode(it)
+                    },
+                    appLockEnabled = appLockEnabled,
+                    onAppLockChange = {
+                        appLockEnabled = it
+                        store.setAppLockEnabled(it)
+                    },
+                    alertsEnabled = alertsEnabled,
+                    onAlertsChange = {
+                        alertsEnabled = it
+                        store.setAlertsEnabled(it)
                     },
                     onLogout = {
                         store.clearSession()
@@ -133,16 +207,26 @@ private fun EasyWRTApp(store: EasyWrtStore) {
 @Composable
 private fun MainShell(
     config: RouterConfig,
+    profiles: List<RouterConfig>,
+    onSwitchProfile: (RouterConfig) -> Unit,
+    onAddProfile: () -> Unit,
     client: UbusClient,
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
+    appLockEnabled: Boolean,
+    onAppLockChange: (Boolean) -> Unit,
+    alertsEnabled: Boolean,
+    onAlertsChange: (Boolean) -> Unit,
     onLogout: () -> Unit
 ) {
     val c = LocalEasyWRTColors.current
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var tab by remember { mutableStateOf(NavTab.Dashboard) }
     var showAirView by remember { mutableStateOf(false) }
+    var showProfiles by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var activeTool by remember { mutableStateOf<NativeTool?>(null) }
     var settingsTab by remember { mutableIntStateOf(0) } // 0 = Admin Settings, 1 = Advanced (LuCI)
     var snap by remember { mutableStateOf(DashboardSnapshot()) }
@@ -183,8 +267,25 @@ private fun MainShell(
 
     LaunchedEffect(client) {
         while (true) {
-            runCatching { snap = client.fetchSnapshot() }
+            runCatching {
+                val next = client.fetchSnapshot()
+                snap = next
+                EasyWrtWidgetProvider.pushSnapshot(ctx, next)
+                AlertNotifier.evaluate(ctx, next, alertsEnabled)
+            }
             delay(4000)
+        }
+    }
+
+    val manualRefresh: () -> Unit = {
+        scope.launch {
+            isRefreshing = true
+            runCatching {
+                val next = client.fetchSnapshot()
+                snap = next
+                EasyWrtWidgetProvider.pushSnapshot(ctx, next)
+            }
+            isRefreshing = false
         }
     }
 
@@ -251,13 +352,34 @@ private fun MainShell(
                             fontWeight = FontWeight.SemiBold
                         )
                     } else {
-                        Icon(UnifiIcons.Router, contentDescription = null, tint = c.blue, modifier = Modifier.size(22.dp))
-                        Text(
-                            text = snap.board.hostname.ifBlank { "EasyWRT" },
-                            color = c.text1,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Box {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.clickable { showProfiles = true }
+                            ) {
+                                Icon(UnifiIcons.Router, contentDescription = null, tint = c.blue, modifier = Modifier.size(22.dp))
+                                Text(
+                                    text = snap.board.hostname.ifBlank { config.profileName.ifBlank { "EasyWRT" } } + " ▾",
+                                    color = c.text1,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            DropdownMenu(expanded = showProfiles, onDismissRequest = { showProfiles = false }) {
+                                profiles.forEach { p ->
+                                    DropdownMenuItem(
+                                        text = { Text("${p.profileName} (${p.host})") },
+                                        onClick = { showProfiles = false; onSwitchProfile(p) }
+                                    )
+                                }
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("+ Add router…", color = c.blue) },
+                                    onClick = { showProfiles = false; onAddProfile() }
+                                )
+                            }
+                        }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -361,11 +483,30 @@ private fun MainShell(
                             onMetricTab = { metricTab = it },
                             selectedDev = chartDev,
                             onSelectDev = { selectedWifiDev = it },
+                            isRefreshing = isRefreshing,
+                            onRefresh = manualRefresh,
                             onOpenAirView = { showAirView = true },
                             onOpenTool = { activeTool = it }
                         )
                         NavTab.Topology -> TopologyScreen(snap = snap)
-                        NavTab.Clients -> ClientsScreen(clients = snap.clients)
+                        NavTab.Clients -> ClientsScreen(
+                            clients = snap.clients,
+                            isRefreshing = isRefreshing,
+                            onRefresh = manualRefresh,
+                            onAssignFixedIp = { cl ->
+                                scope.launch {
+                                    client.addStaticLease(cl.name, cl.mac, cl.ip)
+                                    manualRefresh()
+                                }
+                            },
+                            onDisconnectWifi = { cl ->
+                                scope.launch {
+                                    val ifnames = snap.wifiIfaces.filter { it.up }.map { it.ifname }
+                                    client.disconnectWifiClient(cl.mac, ifnames)
+                                    manualRefresh()
+                                }
+                            }
+                        )
                         NavTab.Traffic -> TrafficScreen(
                             snap = snap,
                             livePoints = trafficPoints,
@@ -393,6 +534,10 @@ private fun MainShell(
                             },
                             onOpenAirView = { showAirView = true },
                             onOpenTool = { activeTool = it },
+                            appLockEnabled = appLockEnabled,
+                            onAppLockChange = onAppLockChange,
+                            alertsEnabled = alertsEnabled,
+                            onAlertsChange = onAlertsChange,
                             onReboot = { scope.launch { client.reboot() } },
                             onLogout = onLogout
                         )

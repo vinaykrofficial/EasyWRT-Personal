@@ -8,9 +8,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,11 +25,19 @@ import com.easywrt.app.ui.theme.LocalEasyWRTColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ClientsScreen(clients: List<ClientInfo>) {
+fun ClientsScreen(
+    clients: List<ClientInfo>,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+    onAssignFixedIp: (ClientInfo) -> Unit = {},
+    onDisconnectWifi: (ClientInfo) -> Unit = {}
+) {
     val c = LocalEasyWRTColors.current
+    val clipboard = LocalClipboardManager.current
     var query by remember { mutableStateOf("") }
     var filterTab by remember { mutableIntStateOf(0) } // All, Online, WiFi, Wired
     var selected by remember { mutableStateOf<ClientInfo?>(null) }
+    var actionNote by remember { mutableStateOf<String?>(null) }
 
     val filtered = remember(clients, query, filterTab) {
         val q = query.trim().lowercase()
@@ -71,6 +82,11 @@ fun ClientsScreen(clients: List<ClientInfo>) {
         }
         Spacer(Modifier.height(10.dp))
 
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize()
+        ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,11 +144,12 @@ fun ClientsScreen(clients: List<ClientInfo>) {
                 }
             }
         }
+        }
     }
 
     selected?.let { client ->
         ModalBottomSheet(
-            onDismissRequest = { selected = null },
+            onDismissRequest = { selected = null; actionNote = null },
             containerColor = c.surface
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -149,6 +166,54 @@ fun ClientsScreen(clients: List<ClientInfo>) {
                 KvRow("Download", fmtRate(client.downBps), valueColor = c.download)
                 KvRow("Upload", fmtRate(client.upBps), valueColor = c.upload)
                 KvRow("Data Usage", fmtBytes(client.rxBytes + client.txBytes), showDivider = false)
+                Spacer(Modifier.height(12.dp))
+                if (!actionNote.isNullOrBlank()) {
+                    Text(actionNote.orEmpty(), color = c.green, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (client.ip.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(client.ip))
+                                actionNote = "Copied IP: ${client.ip}"
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Copy IP", fontSize = 12.sp) }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(client.mac))
+                            actionNote = "Copied MAC"
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Copy MAC", fontSize = 12.sp) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (client.ip.isNotBlank()) {
+                        Button(
+                            onClick = {
+                                onAssignFixedIp(client)
+                                actionNote = "Assigned fixed IP ${client.ip}"
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Fix IP", fontSize = 12.sp) }
+                    }
+                    if (client.wireless) {
+                        OutlinedButton(
+                            onClick = {
+                                onDisconnectWifi(client)
+                                actionNote = "Disconnected from WiFi"
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Disconnect", color = c.red, fontSize = 12.sp) }
+                    }
+                }
                 Spacer(Modifier.height(20.dp))
             }
         }

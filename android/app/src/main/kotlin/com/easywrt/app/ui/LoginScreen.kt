@@ -105,7 +105,7 @@ fun LoginScreen(
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = {
-                    onConnect(RouterConfig(host.trim(), username.trim(), password, useHttps, trustSelf))
+                    onConnect(RouterConfig(id = host.trim(), profileName = host.trim(), host = host.trim(), username = username.trim(), password = password, useHttps = useHttps, trustSelfSigned = trustSelf))
                 },
                 enabled = !isConnecting && host.isNotBlank() && username.isNotBlank(),
                 shape = RoundedCornerShape(10.dp),

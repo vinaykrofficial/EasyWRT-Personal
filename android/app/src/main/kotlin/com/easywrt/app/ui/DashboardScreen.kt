@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,7 @@ import com.easywrt.app.data.fmtRate
 import com.easywrt.app.data.fmtUptime
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     snap: DashboardSnapshot,
@@ -41,6 +44,8 @@ fun DashboardScreen(
     onMetricTab: (Int) -> Unit,
     selectedDev: String,
     onSelectDev: (String) -> Unit,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onOpenAirView: () -> Unit,
     onOpenTool: (NativeTool) -> Unit
 ) {
@@ -53,7 +58,26 @@ fun DashboardScreen(
     val activeDown = snap.clients.sumOf { it.downBps }
     val activeUp = snap.clients.sumOf { it.upBps }
 
-    LazyColumn(
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (snap.updatedAtMs == 0L) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item { ShimmerCard(110) }
+                item { ShimmerCard(220) }
+                item { ShimmerCard(100) }
+                item { ShimmerCard(130) }
+            }
+            return@PullToRefreshBox
+        }
+
+        LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -358,6 +382,7 @@ fun DashboardScreen(
                 KvRow("CPU Load (1m)", String.format("%.2f", snap.board.load1m), showDivider = false)
             }
         }
+    }
     }
 }
 
