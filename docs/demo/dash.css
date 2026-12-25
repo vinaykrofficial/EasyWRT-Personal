@@ -1,0 +1,268 @@
+/*!
+ * Cortex dashboard, UniFi Network 11.1 layout (view/cortex/dashboard.js,
+ * cortex/dashw.js). Loaded by the dashboard only; shared pieces stay in
+ * cortex/app.css. Licensed under the Apache License 2.0.
+ */
+
+.u-dash { gap: 10px; }
+.u-dash .u-dmain { gap: 10px; }
+
+/* console */
+.u-dash .u-console { padding: 12px; }
+.u-router-health { padding: 12px; font-size: 12px; }
+.u-rh-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.u-router-health .u-kv, .u-rh-stats { margin-top: 12px; }
+.u-rh-stats strong { display: block; font-size: 22px; line-height: 30px; }
+.u-rh-stats svg { width: 100%; height: 36px; display: block; color: var(--u-blue); }
+.u-router-health progress { display: block; width: 100%; height: 6px; margin-top: 5px; accent-color: var(--u-blue); border: none; border-radius: 4px; overflow: hidden; }
+.u-router-health progress::-webkit-progress-bar { background: var(--u-n02); }
+.u-router-health progress::-webkit-progress-value { background: var(--u-blue); }
+.u-dident { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.u-dident .u-glyph { width: 28px; height: 28px; stroke-width: 1; color: var(--u-t2); }
+/* the G-2425G's photo (body only) in place of the gateway glyph */
+.u-dident .u-dphoto { flex: none; width: 46px; height: 38px; margin: -5px 0; object-fit: contain; }
+.u-dident strong { overflow: hidden; color: var(--u-t1); font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.u-dash .u-console .u-chain { justify-content: space-between; margin: 6px 0 4px; }
+.u-dash .u-console .u-chain-l { flex: 1 1 auto; margin: 0 4px; border-top-color: var(--u-blue); }
+.u-dash .u-console .u-chain-i .cx-icon { width: 18px; height: 18px; color: var(--u-blue); }
+.u-dash .u-console .u-kv { min-height: 28px; }
+.u-dash .u-console .u-kv > :first-child { color: var(--u-t1); }
+.u-dash .u-console .u-kv > :last-child { color: var(--u-t2); white-space: nowrap; }
+.u-dsep { margin: 6px 0; border-top: 1px solid var(--u-div); }
+.u-dok { color: var(--u-green); }
+.u-dwarn { color: var(--u-orange); }
+.u-dfw { color: inherit; }
+.u-dfw:hover, .u-dfw.new { color: var(--u-blue); }
+/* WAN row: ISP logo and name in place of the globe and interface */
+.u-disp-n { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; }
+.u-disp-logo { flex: none; height: 20px; width: auto; max-width: 80px; object-fit: contain; }
+/* history charts fade in (0.15 s), as each range loads */
+@keyframes u-fade { from { opacity: 0; } to { opacity: 1; } }
+.u-fade .u-line, .u-fade .u-area { animation: u-fade .15s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .u-fade .u-line, .u-fade .u-area { animation: none; } }
+.u-live { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.u-dash .u-dspark { height: 56px; margin-top: 12px; overflow: hidden; }
+.u-dspark .u-line { stroke-width: 1; }
+/* filled like UniFi's: the series colour fading towards the bottom */
+.u-dspark .u-area { opacity: 1; }
+.u-spk-s0 { stop-color: var(--u-down); stop-opacity: .45; }
+.u-spk-s1 { stop-color: var(--u-down); stop-opacity: .06; }
+.u-spk-s0.up { stop-color: var(--u-up); stop-opacity: .5; }
+.u-spk-s1.up { stop-color: var(--u-up); stop-opacity: .15; }
+
+/* latency: three chips */
+.u-console .u-dlat { gap: 8px; height: 32px; padding: 0; background: none; }
+.u-console .u-dlat:hover { background: none; }
+.u-console .u-dlat > .cx-icon { display: none; }
+.u-console .u-dlat-t { flex: 1; justify-content: center; gap: 8px; height: 32px; border-radius: 4px; background: var(--u-n01); color: var(--u-t2); }
+.u-console .u-dlat:hover .u-dlat-t { background: var(--u-n02); }
+
+/* ISP Speed Test: outline button */
+.u-console .u-st-btn { height: 32px; border: 1px solid var(--u-blue) !important; border-radius: 4px; background: none !important; color: var(--u-blue) !important; }
+.u-console .u-st-btn:hover { background: var(--u-blue-tint) !important; filter: none; }
+
+/* Default WiFi Speeds */
+.u-console .u-wspeed { gap: 6px; height: 18px; margin-top: 4px; }
+.u-console .u-wspeed-b { width: 40px; }
+.u-console .u-wspeed-w { flex: 1; max-width: none; border-radius: 2px; background: var(--u-n02); color: var(--u-t2); line-height: 18px; }
+.u-console .u-wspeed-w.on { background: var(--u-blue-tint); color: var(--u-blue); }
+.u-console .u-wspeed-w.na { color: var(--u-t4); }
+.u-console .u-wspeed-w.dfs { color: #9b71ca; }
+.u-console .u-wspeed-w.dfs.na { color: var(--u-t4); }
+
+/* chart card */
+.u-dash .u-chart-card { padding: 12px; }
+.u-dash .u-chart-card .u-chart-bar { gap: 8px; margin-bottom: 12px; }
+.u-dash .u-chart-card .u-chart-bar > select { flex: 1 1 120px; width: auto; min-width: 0; max-width: 240px; }
+.u-dash .u-chart-box { min-height: 430px; }
+/* lines over a faint fill; the latency strip under the throughput */
+.u-dash .u-chart-card .u-area { opacity: .08; }
+.u-dash .u-chart-card .u-line { stroke-width: 1.5; stroke-linecap: round; }
+.u-dash { --u-lat: #e79613; }
+.u-dash .u-drange { margin-left: auto; }
+/* the legend: swatch, name and newest value per series; a chip toggles it */
+.u-dash .u-chart-card .u-cx-legend { gap: 6px; margin: -4px 0 8px; }
+.u-dash .u-chart-card .u-cx-chip { gap: 6px; height: 28px; padding: 0 10px; font-size: 12px; }
+.u-dash .u-chart-card .u-cx-chip[hidden] { display: none; }
+.u-dash .u-chart-card .u-cx-chip .u-cx-box { display: none; }
+.u-dash .u-chart-card .u-cx-chip .u-sw { width: 12px; height: 3px; }
+.u-dash .u-chart-card .u-cx-chip:has(> .u-cx-cv:not(:empty)) { flex: 1 1 0; min-width: 0; }
+.u-dash .u-chart-card .u-cx-cv { margin-left: auto; white-space: nowrap; color: var(--u-t3); font-variant-numeric: tabular-nums; }
+.u-dash .u-chart-card .u-cx-chip[aria-pressed="false"] .u-sw { opacity: .3; }
+.u-dash .u-chart-card .u-cx-chip[aria-pressed="false"] > span { text-decoration: line-through; }
+/* health line: a row per WAN under the chart, a cell per hour, lined up with the plot */
+.u-dhealth-box { margin: 12px 0 0; }
+.u-dhealth-box[hidden] { display: none; }
+.u-dhrow { display: flex; align-items: center; height: 14px; margin-top: 4px; }
+.u-dhlbl { flex: none; width: 56px; padding-right: 8px; overflow: hidden; color: var(--u-t3); font-size: 10px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.u-dhealth { display: flex; flex: 1; gap: 1px; height: 6px; overflow: hidden; border-radius: 1px; }
+.u-dhealth.dense { gap: 0; }
+.u-dhealth > i, .u-dhkey i { flex: 1 1 0; min-width: 0; background: var(--u-green); }
+.u-dhealth i.warn, .u-dhkey i.warn { background: #e5b400; }
+.u-dhealth i.bad, .u-dhkey i.bad { background: var(--u-red); }
+/* no check: grey; this hour before its check: grey stripes */
+.u-dhealth i.none, .u-dhkey i.none { background: var(--u-n03); }
+.u-dhealth i.wait, .u-dhkey i.wait { background: repeating-linear-gradient(135deg, var(--u-n03) 0 3px, transparent 3px 6px); }
+.u-dhkey { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 6px 0 0 56px; color: var(--u-t3); font-size: 10px; line-height: 14px; }
+.u-dhkey > span { display: inline-flex; align-items: center; gap: 4px; }
+.u-dhkey i { flex: none; width: 10px; height: 6px; border-radius: 1px; }
+
+/* Independent half-width cards follow the dashboard grid's mobile breakpoint. */
+.u-dtop .u-widget-h { flex-wrap: wrap; gap: 4px 12px; color: var(--u-t1); font-size: 13px; font-weight: 500; }
+.u-dtop.apps .u-widget-h a { color: inherit; }
+.u-dtop.apps .u-widget-h a:hover { color: var(--u-blue); }
+.ew-guard { container-type: inline-size; }
+.ew-guard .ew-totals { margin-top: 12px; gap: 16px; }
+.ew-guard .ew-total { gap: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.ew-guard .ew-total-value strong { font-size: 20px; }
+.ew-guard .ew-total-value { font-size: 12px; }
+.ew-guard .ew-spark { height: 22px; gap: 2px; }
+.ew-guard-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; color: var(--u-t2); }
+.ew-guard-footer a { font-size: 12px; }
+@container (max-width: 460px) {
+	.ew-guard .ew-totals:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ew-guard-title { display: inline-flex; align-items: center; gap: 6px; }
+.ew-guard > a { display: block; margin-top: 8px; }
+.ew-guard .ew-guard-switch { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; padding: 4px 0; min-height: 32px; color: var(--u-t1); background: none; border: 0; font: inherit; cursor: pointer; }
+.ew-guard-switch:disabled { opacity: .6; cursor: wait; }
+.ew-guard-switch:focus-visible { outline: 2px solid var(--u-blue); outline-offset: 3px; }
+.ew-guard-track { display: flex; flex: none; box-sizing: border-box; width: 32px; height: 18px; padding: 2px; border-radius: 10px; background: var(--u-t3); }
+.ew-guard-track::after { content: ""; width: 14px; height: 14px; background: white; border-radius: 50%; }
+.ew-guard-switch[aria-checked=true] .ew-guard-track { justify-content: flex-end; background: var(--u-blue); }
+.u-dtop .u-tile-g > .ew-mark { max-width: 30px; max-height: 30px; object-fit: contain; }
+.u-dtop.apps .u-tile-g { overflow: hidden; }
+.u-dtop.apps .u-tile-g > span.ew-mark { width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; border-radius: inherit; }
+.u-dtop.apps .u-tile-g > svg.ew-mark { background: white; padding: 10px; max-width: none; max-height: none; box-sizing: content-box; }
+.u-dtop .u-tile-i:focus-visible { outline: 2px solid var(--u-blue); outline-offset: 3px; }
+.u-dtop .u-tile-stat { color: var(--u-t1); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; text-align: center; }
+.ew-mark { display: inline-flex; border-radius: 5px; align-items: center; justify-content: center; object-fit: contain; }
+.u-dtop .u-wempty a { color: var(--u-blue); }
+.u-dtop .u-tile-g { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--u-n02); margin-bottom: 2px; }
+.u-dtop .u-tile-l { max-width: 100%; font-size: 11px; line-height: 15px; }
+.u-dtop .u-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 10px 6px; }
+.u-dtop .u-tile-i { width: 100%; min-width: 0; gap: 3px; }
+.u-dtop .u-wempty { grid-column: 1 / -1; }
+.u-dapp { color: var(--u-t1); font-size: 15px; line-height: 1; }
+.u-dtop .u-wempty { padding: 10px 0; color: var(--u-t3); font-size: 11px; text-align: left; }
+
+/* band, TX retries, connectivity, AP density */
+.u-dwifi { min-width: 0; padding: 12px; grid-column: 1 / -1; }
+.u-dwifi-r { display: grid; grid-template-columns: 128px repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.u-dwifi-r.n1 { grid-template-columns: 128px minmax(0, 1fr); }
+.u-dwifi-r.n0 { grid-template-columns: 128px; }
+.u-dband { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.u-dband > button { height: 28px; padding: 0; border: 1px solid var(--u-div); border-radius: 4px; color: var(--u-t2); font-size: 13px; }
+.u-dband > button.on { border-color: var(--u-blue); color: var(--u-t1); }
+.u-dband > button:last-child { grid-column: 1 / -1; }
+.u-dw { min-width: 0; }
+.u-dw-h { display: flex; align-items: center; gap: 8px; min-height: 20px; margin-bottom: 8px; color: var(--u-t1); font-size: 11px; }
+.u-dw-h > :last-child:not(:first-child) { white-space: nowrap; }
+.u-dwifi .u-wscale i { color: #fff; font-size: 11px; font-style: normal; line-height: 14px; text-align: center; }
+.u-dwifi .u-wscale i.on { background: rgba(var(--u-green-rgb), .8); }
+.u-dwifi .u-wscale i.on.r0 { background: var(--u-red); }
+.u-dwifi .u-wscale i.on.r1 { background: var(--u-orange); }
+.u-dsteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.u-dsteps > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.u-dsteps b { height: 16px; padding: 0 4px; overflow: hidden; border-radius: 2px; background: var(--u-tint); color: var(--u-t4); font-size: 11px; font-weight: 400; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.u-dsteps b.ok { background: rgba(var(--u-green-rgb), .8); color: #fff; }
+.u-dsteps span { min-height: 16px; color: var(--u-green); font-size: 11px; line-height: 16px; }
+.u-ddens { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--u-div); }
+.u-ddens-h { display: flex; align-items: center; gap: 6px; min-height: 20px; color: var(--u-t1); font-size: 11px; }
+.u-ddens-h .cx-icon { width: 18px; height: 18px; }
+.u-ddens .u-wsignal { margin-top: 20px; }
+.u-ddens .u-wsignal-bar > b.u-dmark { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--u-green); }
+
+.ew-guard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 12px; margin: 12px 0; }
+.ew-guard-stats dt { display: flex; align-items: center; gap: 5px; color: var(--u-t2); font-size: 12px; }
+.ew-guard-stats dt svg { width: 15px; height: 15px; flex: none; }
+.ew-guard-stats dd { margin: 2px 0 0; color: var(--u-t1); font-size: 22px; font-variant-numeric: tabular-nums; }
+.ew-guard-stats + small { color: var(--u-t3); }
+
+
+/* Application and WiFi technology: a ring and its table */
+.u-dring { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 16px; min-width: 0; overflow-x: auto; }
+.u-dring > table { max-width: 100%; }
+@media (max-width: 480px) {
+	.u-dring .u-dring-t :is(th, td):not(:first-child) { padding-left: 6px; }
+	.u-dring .u-dring-t .u-bar { min-width: 36px; }
+}
+.u-donut { position: relative; flex: none; width: 152px; height: 152px; }
+.u-donut-r { display: block; width: 100%; height: 100%; }
+.u-donut-r circle { fill: none; stroke-width: 7; }
+.u-donut-r .u-donut-bg { stroke: var(--u-tint-2); }
+.u-donut-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.u-donut-c strong { color: var(--u-t1); font-size: 18px; font-weight: 500; line-height: 24px; }
+.u-donut-c span { color: var(--u-t2); font-size: 12px; line-height: 18px; }
+.u-dring-t { flex: 1 1 auto; min-width: 0; border-collapse: collapse; font-size: 12px; line-height: 18px; }
+.u-dring-t th { padding: 0 0 6px 12px; color: var(--u-t1); font-weight: 400; text-align: right; white-space: nowrap; }
+.u-dring-t th.on { color: var(--u-blue); }
+.u-dring-t td { padding: 3px 0 3px 12px; color: var(--u-t1); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.u-dring-t th:first-child, .u-dring-t td:first-child { padding-left: 0; text-align: left; }
+.u-dring-t td:first-child { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.u-dring-t td:first-child > * { vertical-align: middle; }
+.u-dring-t td:first-child > i { display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; }
+.u-dring-t .u-dapp { display: inline-block; width: 16px; margin-right: 6px; font-size: 11px; text-align: center; }
+.u-dring-t th:last-child, .u-dring-t td:last-child { width: 16px; padding-left: 4px; }
+.u-dring-t th:last-child .cx-icon { width: 16px; height: 16px; color: var(--u-t2); }
+.u-dring-b { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--u-div); color: var(--u-t1); }
+.u-dring-t .u-bar { width: 100%; min-width: 72px; height: 8px; border-radius: 4px; }
+.u-dring-t .u-bar > i { border-radius: 4px; }
+
+/* Active Channels: the channels of each band, those in use lit */
+.u-dchanw { grid-column: 1 / -1; }
+.u-dchan { display: grid; gap: 24px; }
+.u-dchan-h { margin-bottom: 10px; color: var(--u-t1); font-size: 12px; line-height: 16px; }
+.u-dchan-s { display: flex; gap: 3px; }
+.u-dchan-s > div { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.u-dchan-s i { width: 100%; height: 4px; border-radius: 1px; background: var(--u-tint-2); }
+.u-dchan-s .p i { background: var(--u-green); }
+.u-dchan-s .s i { background: rgba(var(--u-green-rgb), .45); }
+.u-dchan-s span { color: var(--u-t1); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) {
+	.u-dchan { grid-template-columns: minmax(0, 1fr) !important; }
+	.u-dring { flex-wrap: wrap; justify-content: center; }
+	.u-dash .u-chart-box { min-height: 300px; }
+	.u-dash .u-chart-card .u-chart-wrap { height: 300px !important; }
+}
+@media (max-width: 768px) {
+	.u-dash .u-chart-card .u-chart-bar > select { flex: 1 1 100%; max-width: none; }
+	.u-dash .u-chart-card .u-cx-chip { gap: 4px; padding-inline: 6px; }
+	.u-dwifi-r, .u-dwifi-r.n1 { grid-template-columns: minmax(0, 1fr); }
+	.u-dband { grid-template-columns: repeat(3, 1fr); }
+	.u-dband > button:last-child { grid-column: auto; }
+}
+
+@media (max-width: 359px) {
+	.u-dash .u-chart-card .u-cx-chip { gap: 3px; padding-inline: 3px; font-size: 11px; }
+}
+
+/* Traffic Prioritization card: one tile per kind of traffic cake serves first */
+.u-dqos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.u-dqos-i { display: flex; align-items: center; justify-content: center; height: 40px; border-radius: 6px; background: var(--u-n02); color: var(--u-blue); }
+.u-dqos-i .cx-icon { width: 20px; height: 20px; }
+.u-dqos-i.off { color: var(--u-t4); }
+.u-ip6 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; display: inline-block; vertical-align: bottom; }
+/* an address with an SSL certificate: the padlock before it (DDNS name as the tip) */
+.u-addr { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.u-addr .u-ip6 { min-width: 0; }
+.u-ssl { display: inline-flex; flex: none; color: var(--u-green); }
+.u-ssl svg { width: 14px; height: 14px; }
+
+/* ISP panel (dashboard ispPanel): SLA target status dot, a gap between targets */
+.u-sla-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--u-green); vertical-align: 1px; }
+.u-sla-dot.off { background: var(--u-red); }
+.u-sla + .u-sla { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--u-div); }
+
+/* Phone Calls widget: the newest calls, missed ones in red */
+.u-dcallsw .u-widget-h a { display: inline-flex; align-items: center; gap: 6px; }
+.u-dcallsw .u-widget-h .cx-icon { width: 16px; height: 16px; color: var(--u-t2); }
+.u-dcalls { display: flex; flex-direction: column; }
+.u-dcall { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--u-n02); font-size: 12px; line-height: 16px; }
+.u-dcall:first-child { border-top: 0; }
+.u-dcall > .cx-icon { width: 16px; height: 16px; color: var(--u-t2); }
+.u-dcall.missed > .cx-icon, .u-dcall.missed .u-dcall-n { color: var(--u-red); }
+.u-dcall-n { min-width: 0; overflow: hidden; color: var(--u-t1); text-overflow: ellipsis; white-space: nowrap; }
+.u-dcall-n small { margin-left: 6px; color: var(--u-t3); font-size: 11px; }
+.u-dcall-d, .u-dcall-t { color: var(--u-t3); white-space: nowrap; font-variant-numeric: tabular-nums; }
