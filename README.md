@@ -55,6 +55,10 @@
 
 ## Android Companion App Screenshots
 
+| Dashboard | Topology | Client Devices |
+| :---: | :---: | :---: |
+| ![Dashboard](docs/screenshots/app-dashboard.jpg) | ![Topology](docs/screenshots/app-topology.jpg) | ![Clients](docs/screenshots/app-clients.jpg) |
+
 | VPN Status | Bandwidth Monitor | Software & Packages |
 | :---: | :---: | :---: |
 | ![VPN](docs/screenshots/app-vpn.jpg) | ![Bandwidth](docs/screenshots/app-bandwidth.jpg) | ![Software](docs/screenshots/app-software.jpg) |
