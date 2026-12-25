@@ -1,0 +1,4 @@
+config easywrt 'theme'
+	option accent '#006fff'
+	option radius '12'
+	option density 'comfortable'

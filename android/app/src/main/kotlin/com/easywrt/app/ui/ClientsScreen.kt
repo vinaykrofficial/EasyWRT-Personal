@@ -30,7 +30,9 @@ fun ClientsScreen(
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     onAssignFixedIp: (ClientInfo) -> Unit = {},
-    onDisconnectWifi: (ClientInfo) -> Unit = {}
+    onDisconnectWifi: (ClientInfo) -> Unit = {},
+    onWakeClient: (ClientInfo) -> Unit = {},
+    onBlockClient: (ClientInfo) -> Unit = {}
 ) {
     val c = LocalEasyWRTColors.current
     val clipboard = LocalClipboardManager.current
@@ -213,6 +215,25 @@ fun ClientsScreen(
                             modifier = Modifier.weight(1f)
                         ) { Text("Disconnect", color = c.red, fontSize = 12.sp) }
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            onWakeClient(client)
+                            actionNote = "Sent Wake-on-LAN packet"
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Wake PC", color = c.green, fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = {
+                            onBlockClient(client)
+                            actionNote = "Added firewall block rule"
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Block Internet", color = c.red, fontSize = 12.sp) }
                 }
                 Spacer(Modifier.height(20.dp))
             }

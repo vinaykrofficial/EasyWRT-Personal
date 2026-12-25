@@ -1,6 +1,7 @@
 'use strict';
 'require baseclass';
 'require dom';
+'require fs';
 'require rpc';
 'require cortex.data as data';
 'require cortex.ui as cui';
@@ -19,7 +20,7 @@
  * Licensed to the public under the Apache License 2.0.
  */
 
-const DEFAULT = [ 'aps', 'clients', 'apps', 'adguard', 'adblocklean', 'traffic', 'tech', 'channels', 'retries', 'connectivity', 'signal' ];
+const DEFAULT = [ 'aps', 'clients', 'apps', 'adguard', 'adblocklean', 'thermal', 'vpn', 'traffic', 'tech', 'channels', 'retries', 'connectivity', 'signal' ];
 const engine = rpc.declare({ object: 'easywrt.protection', method: 'engine', params: ['summary'] });
 const ablStatus = rpc.declare({ object: 'luci.adblock-lean', method: 'status', expect: { '': {} } });
 const ablStats = rpc.declare({ object: 'luci.adblock-lean', method: 'get_stats', expect: { '': {} } });
@@ -170,6 +171,60 @@ return baseclass.extend({
 					});
 				}
 				return this.guardCard(v.activity, state, () => this.draw(v));
+			},
+			thermal: () => {
+				const state = v.thermalState ||= {};
+				if (!state.busy && Date.now() >= (state.next || 0)) {
+					state.busy = true;
+					fs.list('/sys/class/thermal').catch(() => []).then((entries) => {
+						const zones = (entries || []).filter((e) => /^thermal_zone\d+$/.test(e.name));
+						return Promise.all(zones.slice(0, 6).map((z) =>
+							Promise.all([
+								fs.read(`/sys/class/thermal/${z.name}/type`).catch(() => z.name),
+								fs.read(`/sys/class/thermal/${z.name}/temp`).catch(() => '')
+							]).then(([ name, raw ]) => {
+								const t = parseInt(String(raw).trim(), 10);
+								return Number.isFinite(t) ? { name: String(name || z.name).trim(), c: t > 1000 ? t / 1000 : t } : null;
+							})
+						));
+					}).then((rows) => {
+						state.rows = rows.filter(Boolean);
+						state.next = Date.now() + 15000;
+						state.busy = false;
+						this.draw(v);
+					});
+				}
+				const rows = state.rows || [];
+				return box(_('Temperatures'), rows.length ?
+					E('dl', { class: 'ew-guard-stats' }, rows.map((r) => E('div', {}, [ E('dt', {}, [ r.name ]), E('dd', {}, [ `${r.c.toFixed(1)} °C` ]) ]))) :
+					E('div', { class: 'u-wempty sm' }, [ state.rows ? _('No thermal sensors reported') : _('Reading sensors…') ]), null, 'u-w-half');
+			},
+			vpn: () => {
+				const state = v.vpnState ||= {};
+				if (!state.busy && Date.now() >= (state.next || 0)) {
+					state.busy = true;
+					Promise.all([
+						fs.exec_direct('/usr/bin/wg', [ 'show' ], 'text').catch(() => ''),
+						fs.exec_direct('/usr/sbin/tailscale', [ 'status' ], 'text').catch(() => '')
+					]).then(([ wg, ts ]) => {
+						const wgIfaces = (wg || '').split('\n').filter((l) => l.trim().startsWith('interface:')).length;
+						const wgPeers = (wg || '').split('\n').filter((l) => l.trim().startsWith('peer:')).length;
+						const tsLines = (ts || '').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && /^\d+\.\d+\.\d+\.\d+/.test(l));
+						const tsOnline = tsLines.filter((l) => !/offline/i.test(l)).length;
+						state.info = { wgIfaces, wgPeers, tsTotal: tsLines.length, tsOnline };
+						state.next = Date.now() + 30000;
+						state.busy = false;
+						this.draw(v);
+					});
+				}
+				const info = state.info;
+				const body = !info ? E('div', { class: 'u-wempty sm' }, [ _('Checking tunnels…') ]) :
+					(info.wgIfaces === 0 && info.tsTotal === 0) ? E('div', { class: 'u-wempty sm' }, [ _('No active VPN tunnels') ]) :
+					E('dl', { class: 'ew-guard-stats' }, [
+						info.wgIfaces ? E('div', {}, [ E('dt', {}, [ _('WireGuard') ]), E('dd', {}, [ `${info.wgIfaces} iface · ${info.wgPeers} peers` ]) ]) : '',
+						info.tsTotal ? E('div', {}, [ E('dt', {}, [ _('Tailscale') ]), E('dd', {}, [ `${info.tsOnline}/${info.tsTotal} online` ]) ]) : ''
+					]);
+				return box(_('VPN Status'), body, null, 'u-w-half');
 			},
 			adblocklean: () => {
 				const state = v.ablState ||= {};
@@ -541,7 +596,7 @@ return baseclass.extend({
 
 	names() {
 		return { aps: _('Top APs'), clients: _('Top Devices'), apps: _('Top Apps'), retries: _('AP Radio TX Retries'), connectivity: _('WiFi Connectivity'),
-			signal: _('Signal Strength'), channels: _('Active Channels'), tech: _('WiFi Technology'), adguard: _('AdGuard'), adblocklean: _('adblock-lean-plus'), traffic: _('Protocols') };
+			signal: _('Signal Strength'), channels: _('Active Channels'), tech: _('WiFi Technology'), adguard: _('AdGuard'), adblocklean: _('adblock-lean-plus'), thermal: _('Temperatures'), vpn: _('VPN Status'), traffic: _('Protocols') };
 	},
 
 	/* D06: Dashboard Widgets drawer: choose, one Reorder mode (drag the

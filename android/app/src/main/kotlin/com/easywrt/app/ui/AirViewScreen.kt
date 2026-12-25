@@ -31,7 +31,8 @@ fun AirViewScreen(
     hasScanned: Boolean,
     selectedIf: String,
     onSelectIf: (String) -> Unit,
-    onScan: (String, String) -> Unit
+    onScan: (String, String) -> Unit,
+    onApplyChannel: (String, Int) -> Unit = { _, _ -> }
 ) {
     val c = LocalEasyWRTColors.current
     val radios = remember(snap.wifiIfaces) {
@@ -86,6 +87,35 @@ fun AirViewScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 ChannelSpectrumChart(aps = filteredAps, ownChannel = radios.firstOrNull { it.ifname == activeIf }?.channel ?: 0)
+            }
+        }
+
+        // WiFi Doctor recommendation card
+        if (filteredAps.isNotEmpty() && activeRadio != null) {
+            item {
+                val counts = filteredAps.groupingBy { it.channel }.eachCount()
+                val candidates = if (activeBand.contains("2.4")) listOf(1, 6, 11) else listOf(36, 40, 44, 48, 149, 153, 157, 161)
+                val bestCh = candidates.minByOrNull { counts[it] ?: 0 } ?: candidates.first()
+                val bestCount = counts[bestCh] ?: 0
+                SectionCard(title = "WiFi Doctor · Recommendation") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Recommended: Ch $bestCh", color = c.green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("$bestCount nearby network(s) on Ch $bestCh", color = c.text2, fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = { onApplyChannel(activeRadio.radio, bestCh) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) { Text("Apply", fontSize = 12.sp) }
+                    }
+                }
             }
         }
 

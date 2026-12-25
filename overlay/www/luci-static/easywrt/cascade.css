@@ -423,6 +423,17 @@ span.u-logo, span.u-login-logo {
 :root[data-darkmode="true"] #u-theme .u-theme-sun { display: block; }
 :root[data-darkmode="true"] #u-theme .u-theme-moon { display: none; }
 #u-logout { text-decoration: none; }
+.u-accents { display: flex; gap: 8px; margin: 4px 0 10px; }
+.u-accents button { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.u-accents button[aria-pressed="true"] { border-color: var(--u-t1); transform: scale(1.1); }
+#u-cmdk { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; background: rgba(0, 0, 0, .5); }
+#u-cmdk[hidden] { display: none; }
+.u-cmdk-box { width: 100%; max-width: 520px; border-radius: 14px; background: var(--u-card, #fff); border: 1px solid var(--u-div, #e3e6ea); box-shadow: 0 20px 50px rgba(0,0,0,.35); overflow: hidden; }
+.u-cmdk-in { width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--u-div, #e3e6ea); background: transparent; color: var(--u-t1); font-size: 14px; outline: none; }
+.u-cmdk-list { max-height: 320px; overflow-y: auto; padding: 6px; }
+.u-cmdk-item { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--u-t1); font-size: 13px; text-align: left; text-decoration: none; cursor: pointer; }
+.u-cmdk-item:hover, .u-cmdk-item.active { background: var(--u-hover, rgba(0,111,255,.1)); color: var(--u-blue); }
+.u-cmdk-item small { color: var(--u-t3); font-size: 11px; }
 
 /* user menu */
 #u-usermenu {
