@@ -1339,8 +1339,52 @@ class UbusClient(private val config: RouterConfig) {
         }
     }
 
+    suspend fun fetchDataMap(): DataMapSnapshot {
+        val raw = call("easywrt.map", "data") ?: return DataMapSnapshot()
+        val source = raw.optString("source").ifBlank { "lookout" }
+        val days = raw.optJSONObject("days")
+        val now = raw.optJSONObject("now")
+        val nowTop = mutableListOf<MapPlacement>()
+        val topArr = now?.optJSONArray("top")
+        if (topArr != null) {
+            for (i in 0 until minOf(topArr.length(), 25)) {
+                val o = topArr.optJSONObject(i) ?: continue
+                val dm = o.optString("d")
+                if (dm.isBlank()) continue
+                nowTop.add(
+                    MapPlacement(
+                        domain = dm,
+                        countryCode = o.optString("cc", "--"),
+                        ms = if (o.has("ms") && !o.isNull("ms")) o.optDouble("ms") else null,
+                        how = o.optString("h")
+                    )
+                )
+            }
+        }
+        return DataMapSnapshot(
+            source = source,
+            daysJson = days?.toString().orEmpty(),
+            nowJson = now?.toString().orEmpty(),
+            placements = nowTop
+        )
+    }
+
     suspend fun reboot(): Boolean = call("system", "reboot") != null
 }
+
+data class MapPlacement(
+    val domain: String,
+    val countryCode: String,
+    val ms: Double? = null,
+    val how: String = ""
+)
+
+data class DataMapSnapshot(
+    val source: String = "",
+    val daysJson: String = "",
+    val nowJson: String = "",
+    val placements: List<MapPlacement> = emptyList()
+)
 
 data class AdblockListEntry(
     val name: String,

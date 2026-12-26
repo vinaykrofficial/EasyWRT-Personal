@@ -653,6 +653,10 @@ private fun MainShell(
                             }
                         }
                     )
+                    state == "tool:DATA_MAP" -> DataMapScreen(
+                        client = client,
+                        ispName = snap.wan.ispName.ifBlank { "ISP" }
+                    )
                     state.startsWith("tool:") -> {
                         val tool = NativeTool.entries.firstOrNull { "tool:${it.name}" == state } ?: NativeTool.SYSTEM_ADMIN
                         NativeToolScreen(

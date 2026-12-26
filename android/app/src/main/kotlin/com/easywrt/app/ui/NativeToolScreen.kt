@@ -37,6 +37,7 @@ enum class NativeTool(val title: String) {
     VPN("VPN Status"),
     FIREWALL("Firewall & Rules"),
     ADBLOCK("adblock-lean-plus"),
+    DATA_MAP("Data Map"),
     BANDWIDTH("Bandwidth Monitor"),
     SPEEDTEST("Speed Test"),
     BACKUP("Config Backup"),
@@ -111,6 +112,7 @@ fun NativeToolScreen(
                     fwRules = client.fetchFirewallRules()
                     ""
                 }
+                NativeTool.DATA_MAP -> ""
                 NativeTool.ADBLOCK -> {
                     abDetails = client.fetchAdblockDetails()
                     abLog = client.fetchAdblockLog()
@@ -631,6 +633,7 @@ fun NativeToolScreen(
                 }
             }
 
+            NativeTool.DATA_MAP -> {}
             NativeTool.ADBLOCK -> {
                 item {
                     val tabs = listOf("Overview", "Statistics", "Lists", "Log")

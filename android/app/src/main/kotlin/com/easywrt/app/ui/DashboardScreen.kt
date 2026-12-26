@@ -422,6 +422,41 @@ fun DashboardScreen(
             }
         }
 
+        // Data Map card
+        item {
+            SectionCard(
+                title = "Data Map",
+                trailing = {
+                    Text(
+                        "Open ›",
+                        color = c.blue,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable { onOpenTool(NativeTool.DATA_MAP) }
+                    )
+                }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenTool(NativeTool.DATA_MAP) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    InteractiveDataGlobe(
+                        countries = emptyList(),
+                        total = 0.0,
+                        lam = 78f,
+                        phi = 18f,
+                        onRotate = { _, _ -> },
+                        modifier = Modifier.size(88.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                        Text("Where Your Data Goes", color = c.text1, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Interactive 3D globe, countries reached, carriers & latency checks.", color = c.text2, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
         // Router health card
         item {
             SectionCard(title = "Router health") {

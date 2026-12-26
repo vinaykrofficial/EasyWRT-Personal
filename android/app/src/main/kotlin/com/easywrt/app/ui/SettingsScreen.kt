@@ -249,6 +249,7 @@ fun SettingsScreen(
 
                     val networkEntries = listOf(
                         MenuEntry("WiFi & SSIDs", "Edit names, passwords & encryption", UnifiIcons.Wifi, c.blue, "${snap.wifiIfaces.count { it.up }} on") { onOpenTool(NativeTool.WIRELESS) },
+                        MenuEntry("Data Map", "Interactive globe · where your data goes", UnifiIcons.Globe, c.blue) { onOpenTool(NativeTool.DATA_MAP) },
                         MenuEntry("AirView Channel Scan", "Spectrum & interference analyzer", UnifiIcons.Dashboard, c.green) { onOpenAirView() },
                         MenuEntry("Networks & Interfaces", "IPv4, protocol, DNS & restart", UnifiIcons.Port, c.blue, "${snap.networks.size}") { onOpenTool(NativeTool.INTERFACES) },
                         MenuEntry("MultiWAN (mwan3)", "Failover & link tracking", UnifiIcons.Globe, if (snap.mwanIfaces.any { it.status == "online" }) c.green else c.text3, if (snap.mwanIfaces.isNotEmpty()) "${snap.mwanIfaces.count { it.status == "online" }}/${snap.mwanIfaces.size}" else "Off") { onOpenTool(NativeTool.MWAN3) },
