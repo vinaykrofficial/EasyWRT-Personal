@@ -11,25 +11,37 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.*
@@ -413,21 +425,92 @@ private fun MainShell(
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = c.surface, tonalElevation = 0.dp) {
-                NavTab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = !showAirView && activeTool == null && tab == t,
-                        onClick = { showAirView = false; activeTool = null; tab = t },
-                        icon = { Icon(t.icon, contentDescription = t.label, modifier = Modifier.size(21.dp)) },
-                        label = { Text(t.label, fontSize = 10.sp) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = c.blue,
-                            selectedTextColor = c.blue,
-                            unselectedIconColor = c.text3,
-                            unselectedTextColor = c.text3,
-                            indicatorColor = c.blue.copy(alpha = 0.12f)
-                        )
-                    )
+            val activeIdx = if (!showAirView && activeTool == null) tab.ordinal else -1
+            val tabs = NavTab.entries
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .shadow(elevation = 12.dp, shape = RoundedCornerShape(32.dp), ambientColor = c.text1.copy(alpha = 0.08f), spotColor = c.text1.copy(alpha = 0.14f)),
+                    shape = RoundedCornerShape(32.dp),
+                    color = c.surface.copy(alpha = 0.96f),
+                    border = BorderStroke(0.8.dp, c.border),
+                    tonalElevation = 0.dp
+                ) {
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp)
+                    ) {
+                        val itemWidth = maxWidth / tabs.size
+                        if (activeIdx >= 0) {
+                            val pillX by animateDpAsState(
+                                targetValue = itemWidth * activeIdx,
+                                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                                label = "navPillX"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = pillX)
+                                    .width(itemWidth)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .background(c.blue.copy(alpha = 0.13f))
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            tabs.forEachIndexed { idx, t ->
+                                val selected = idx == activeIdx
+                                val tint by animateColorAsState(
+                                    targetValue = if (selected) c.blue else c.text3,
+                                    animationSpec = tween(200),
+                                    label = "navTint"
+                                )
+                                val iconScale by animateFloatAsState(
+                                    targetValue = if (selected) 1.12f else 1f,
+                                    animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                                    label = "navScale"
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(26.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            showAirView = false
+                                            activeTool = null
+                                            tab = t
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        t.icon,
+                                        contentDescription = t.label,
+                                        tint = tint,
+                                        modifier = Modifier.size(21.dp).scale(iconScale)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        t.label,
+                                        color = tint,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
