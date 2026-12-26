@@ -106,9 +106,16 @@ signal('INT', () => { stopping = true; });
 // OpenWrt 24.10 and 25.12 ubox send explicit lines=0 with -f, so
 // logd skips its ring buffer on every connection. Blank
 // heartbeats wake the blocking line reader even on an idle network.
+// If dnsmasq logs to a file (e.g. LOOKOUT-JIDU's logfacility=/tmp/lookout/dns.log),
+// tail that file directly instead of logread so both tools share the same query stream.
 const stream = fs.popen(`
 	echo $$
-	logread -f -l 0 &
+	lf=$(uci -q get dhcp.@dnsmasq[0].logfacility 2>/dev/null)
+	if [ -n "$lf" ] && [ "$lf" != "-" ] && [ -f "$lf" ]; then
+		tail -F -n 0 "$lf" 2>/dev/null &
+	else
+		logread -f -l 0 &
+	fi
 	reader=$!
 	trap 'kill $reader 2>/dev/null; exit' TERM PIPE
 	while kill -0 $reader 2>/dev/null; do
