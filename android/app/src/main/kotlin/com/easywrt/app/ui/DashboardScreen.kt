@@ -482,6 +482,47 @@ fun DashboardScreen(
             }
         }
 
+        // Top Apps widget (from easywrt.activity DNS queries)
+        item {
+            SectionCard(title = "Top Apps") {
+                if (snap.topApps.isEmpty()) {
+                    Text("Waiting for DNS query activity.", color = c.text3, fontSize = 12.sp)
+                } else {
+                    val maxQ = snap.topApps.first().second.coerceAtLeast(1L)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        snap.topApps.forEachIndexed { idx, (name, queries) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(name, color = c.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("%,d queries".format(queries), color = c.text2, fontSize = 11.sp)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(c.border)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth((queries.toFloat() / maxQ).coerceIn(0f, 1f))
+                                            .clip(RoundedCornerShape(99.dp))
+                                            .background(c.blue)
+                                    )
+                                }
+                            }
+                            if (idx < snap.topApps.lastIndex) Spacer(Modifier.height(1.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         // Data Map card
         item {
             SectionCard(

@@ -218,5 +218,6 @@ data class DashboardSnapshot(
     val rootFreeBytes: Long = 0,
     val tmpFreeBytes: Long = 0,
     val liveDevices: List<String> = emptyList(),
+    val topApps: List<Pair<String, Long>> = emptyList(),
     val updatedAtMs: Long = 0
 )

@@ -11,8 +11,8 @@ android {
     applicationId = "com.easywrt.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 23
-    versionName = "1.2.18"
+    versionCode = 24
+    versionName = "1.2.19"
   }
 
   buildTypes {
