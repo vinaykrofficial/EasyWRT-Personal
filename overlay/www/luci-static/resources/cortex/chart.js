@@ -191,9 +191,27 @@ const Chart = baseclass.extend({
 			'aria-label': `${opts.title || _('Chart')}. ${_('Use the left and right arrow keys to read the values.')}`
 		}, [ this.svg, this.yax, this.yax2, this.xax, this.plot, this.tip, this.live ]);
 
+		const legendIcon = (s) => {
+			const lbl = String(s.label || '').toLowerCase();
+			const cls = s.cls || '';
+			let kind = '';
+			if (/down|rx/.test(lbl) || cls === 'down' || (!cls && /download/.test(lbl))) kind = 'down';
+			else if (/up|tx/.test(lbl) || cls === 'up') kind = 'up';
+			else if (/lat|ping|rtt/.test(lbl) || cls === 'lat') kind = 'lat';
+			if (!kind) return E('i', { 'class': `u-sw ${cls}` });
+			const path = kind === 'down'
+				? 'M12 4v13m0 0-5-5m5 5 5-5M5 20h14'
+				: kind === 'up'
+				? 'M12 20V7m0 0-5 5m5-5 5 5M5 4h14'
+				: 'M3 12h4l2.5-6 5 12 2.5-6H21';
+			const svg = el('svg', { viewBox: '0 0 24 24', 'class': `u-sw-ico ${kind} ${cls}`, 'aria-hidden': 'true' });
+			svg.appendChild(el('path', { d: path }));
+			return svg;
+		};
+
 		this.legend = E('div', { 'class': 'u-legend u-chart-legend u-cx-legend' }, opts.series.map((s, i) => {
 			const b = E('button', { 'type': 'button', 'class': 'u-cx-chip', 'aria-pressed': String(!this.hidden.has(i)) }, [
-				E('i', { 'class': `u-cx-box ${s.cls || ''}` }), E('i', { 'class': `u-sw ${s.cls || ''}` }), E('span', {}, [ s.label ]),
+				E('i', { 'class': `u-cx-box ${s.cls || ''}` }), legendIcon(s), E('span', {}, [ s.label ]),
 				opts.values ? E('span', { 'class': 'u-cx-cv' }) : ''
 			]);
 

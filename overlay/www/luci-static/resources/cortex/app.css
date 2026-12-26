@@ -1061,3 +1061,13 @@ button.u-link.u-wrestore[disabled] { color: var(--u-t4); }
 .u-ts-url { align-self: center; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 /* WAN editor: Detect MTU */
 .u-mtudet { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+
+/* Animated Download / Upload / Latency legend icons */
+.u-sw-ico { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--c, var(--u-down)); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.u-sw-ico.down { --c: var(--u-down); animation: ew-dl-float 1.8s ease-in-out infinite; }
+.u-sw-ico.up { --c: var(--u-up); animation: ew-ul-float 1.8s ease-in-out infinite; }
+.u-sw-ico.lat { --c: var(--u-lat, var(--u-amber, #d97706)); animation: ew-lat-pulse 2s ease-in-out infinite; }
+.u-cx-chip[aria-pressed="false"] .u-sw-ico { opacity: .3; animation: none; }
+@keyframes ew-dl-float { 0%, 100% { transform: translateY(-1px); } 50% { transform: translateY(1.5px); } }
+@keyframes ew-ul-float { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-1.5px); } }
+@keyframes ew-lat-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
