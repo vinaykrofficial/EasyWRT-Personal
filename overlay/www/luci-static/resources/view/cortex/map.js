@@ -289,11 +289,11 @@ return view.extend({
 				E('span', { 'class': 'ew-map-pdot' }),
 				p.lab ? E('span', { 'class': 'ew-map-plab' }, [p.lab]) : ''
 			])));
+		this.globeStage = E('div', { 'class': 'ew-map-stage' }, [ this.cv, this.pinLayer ]);
 		this.globeBox = E('div', { 'class': 'ew-map-card ew-map-globe' }, [
 			E('div', { 'class': 'ew-map-ct' }, [E('h3', {}, [_('Where it goes')]), E('span', {}, [_('arcs from home, thicker for more data')])]),
 			this.behindEl,
-			this.cv,
-			this.pinLayer,
+			this.globeStage,
 			E('div', { 'class': 'ew-map-gfoot' }, [
 				E('span', {}, [_('↔ Drag to turn')]),
 				E('span', {}, [_('Natural Earth · DB-IP · iptoasn')])
@@ -336,19 +336,22 @@ return view.extend({
 
 		this.pinEls = [...this.pinLayer.children];
 		this.bindGlobe();
-		this.fit();
+		requestAnimationFrame(() => this.fit());
 	},
 
 	fit() {
-		if (!this.globeBox || !this.cv) return;
-		this.dpr = window.devicePixelRatio || 1;
-		this.Wd = this.globeBox.clientWidth || 360;
-		this.Ht = Math.max(360, this.globeBox.clientHeight || 420);
-		this.cv.width = this.Wd * this.dpr;
-		this.cv.height = this.Ht * this.dpr;
-		this.R = Math.max(70, Math.min(this.Wd / 2 - 28, this.Ht / 2 - 58));
+		if (!this.globeStage || !this.cv) return;
+		const rect = this.globeStage.getBoundingClientRect();
+		this.dpr = Math.max(window.devicePixelRatio || 1, 2);
+		this.Wd = Math.max(240, Math.round(rect.width || this.globeStage.clientWidth || 360));
+		this.Ht = Math.max(360, Math.round(rect.height || this.globeStage.clientHeight || 440));
+		this.cv.width = Math.round(this.Wd * this.dpr);
+		this.cv.height = Math.round(this.Ht * this.dpr);
+		this.cv.style.width = `${this.Wd}px`;
+		this.cv.style.height = `${this.Ht}px`;
+		this.R = Math.max(75, Math.min(this.Wd / 2 - 36, this.Ht / 2 - 24));
 		this.cx = this.Wd / 2;
-		this.cy = this.Ht / 2 + 10;
+		this.cy = this.Ht / 2;
 		this.drawGlobe();
 	},
 

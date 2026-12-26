@@ -555,7 +555,9 @@ return baseclass.extend({
 		let rnames = null; try { rnames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
 		const cname = (cc) => (rnames && rnames.of(cc)) || cc;
 
-		const cv = E('canvas', { width: 220, height: 150, style: 'width:100%;max-width:220px;height:150px;display:block;cursor:grab;touch-action:none' });
+		const dpr = Math.max(window.devicePixelRatio || 1, 2);
+		const cssW = 220, cssH = 150;
+		const cv = E('canvas', { width: cssW * dpr, height: cssH * dpr, style: `width:100%;max-width:${cssW}px;height:${cssH}px;display:block;cursor:grab;touch-action:none` });
 		const land = state.land ||= (() => {
 			const pts = [];
 			(W.rows || []).forEach((r, ri) => {
@@ -572,7 +574,8 @@ return baseclass.extend({
 		const cen = (cc) => (W.c && W.c[cc]) || null;
 		const draw = () => {
 			const ctx = cv.getContext('2d');
-			const w = cv.width, h = cv.height, R = 64, cx = w / 2, cy = h / 2;
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			const w = cssW, h = cssH, R = 64, cx = w / 2, cy = h / 2;
 			const dark = document.documentElement.getAttribute('data-darkmode') === 'true';
 			ctx.clearRect(0, 0, w, h);
 			const gr = ctx.createRadialGradient(cx - 22, cy - 22, 8, cx, cy, R);
