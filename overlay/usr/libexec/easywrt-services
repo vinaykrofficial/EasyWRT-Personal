@@ -38,9 +38,18 @@ setup_rrd() {
     fi
     ifaces=$(uci -q get luci_statistics.collectd_interface.Interfaces || :)
     [ -n "$ifaces" ] || { ifaces='wan'; changed=1; }
-    for w in /sys/class/net/*/wireless; do
-        [ -d "$w" ] || continue
-        dev=$(basename "$(dirname "$w")")
+    for n in /sys/class/net/*; do
+        [ -e "$n" ] || continue
+        dev=$(basename "$n")
+        include=0
+        if [ -d "$n/wireless" ] || [ -d "$n/phy80211" ]; then
+            include=1
+        else
+            case "$dev" in
+                wan*|pppoe-*|wwan*|br-lan|lan[0-9]*|eth[0-9]*|WG_*|wg*|tailscale*|tun*) include=1 ;;
+            esac
+        fi
+        [ "$include" = 1 ] || continue
         case " $ifaces " in
             *" $dev "*) ;;
             *) ifaces="$ifaces $dev"; changed=1 ;;

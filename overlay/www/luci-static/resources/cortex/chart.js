@@ -651,6 +651,12 @@ return baseclass.extend({
 				});
 			});
 
+			/* Trim trailing rows where every data source is NaN so historical charts align flush to the right edge. */
+			while (out.times.length && out.cols.every((col) => col[out.times.length - 1] == null)) {
+				out.times.pop();
+				out.cols.forEach((col) => col.pop());
+			}
+
 			return out;
 		});
 	},
