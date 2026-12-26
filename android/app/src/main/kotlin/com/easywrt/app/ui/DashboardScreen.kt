@@ -1,5 +1,11 @@
 package com.easywrt.app.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -350,8 +357,37 @@ fun DashboardScreen(
                 if (snap.ports.isEmpty()) {
                     Text("No builtin ports reported.", color = c.text3, fontSize = 12.sp)
                 } else {
+                    val infiniteTransition = rememberInfiniteTransition(label = "rj45Led")
+                    val blinkPhase by infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1200, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "rj45Phase"
+                    )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        snap.ports.forEach { p ->
+                        snap.ports.forEachIndexed { idx, p ->
+                            val hasTraffic = p.up && (p.rxBytes + p.txBytes) > 0L
+                            // Stagger each port's blink pattern so linked ports flash like real Ethernet LEDs.
+                            val shifted = (blinkPhase + idx * 0.27f) % 1f
+                            val activityOn = hasTraffic && (
+                                shifted in 0.0f..0.11f ||
+                                shifted in 0.21f..0.29f ||
+                                shifted in 0.44f..0.55f ||
+                                shifted in 0.72f..0.81f
+                            )
+                            val linkColor = when {
+                                !p.up -> c.text3.copy(alpha = 0.28f)
+                                p.speedMbps >= 1000 -> c.green
+                                else -> c.amber
+                            }
+                            val actColor = when {
+                                !p.up -> c.text3.copy(alpha = 0.22f)
+                                activityOn -> c.amber
+                                else -> c.amber.copy(alpha = 0.18f)
+                            }
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -360,8 +396,16 @@ fun DashboardScreen(
                                     .padding(vertical = 8.dp, horizontal = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                StatusDot(if (p.up) c.green else c.text3, 7)
-                                Spacer(Modifier.height(4.dp))
+                                Rj45PortIcon(
+                                    linkColor = linkColor,
+                                    linkLit = p.up,
+                                    activityColor = actColor,
+                                    activityLit = activityOn,
+                                    bodyColor = if (c.isDark) Color(0xFF14181F) else Color(0xFF2C3440),
+                                    pinColor = if (p.up) Color(0xFFE5B84B) else Color(0xFF6B7280),
+                                    borderColor = c.border
+                                )
+                                Spacer(Modifier.height(5.dp))
                                 Text(p.device, color = c.text1, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(if (p.up) (if (p.speedMbps >= 1000) "${p.speedMbps / 1000}G" else "${p.speedMbps}M") else "—", color = c.text2, fontSize = 10.sp)
                             }
@@ -392,5 +436,111 @@ private fun MiniStat(label: String, value: String, valueColor: Color) {
     Column {
         Text(text = label, color = c.text3, fontSize = 11.sp)
         Text(text = value, color = valueColor, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Rj45PortIcon(
+    linkColor: Color,
+    linkLit: Boolean,
+    activityColor: Color,
+    activityLit: Boolean,
+    bodyColor: Color,
+    pinColor: Color,
+    borderColor: Color
+) {
+    Canvas(modifier = Modifier.size(width = 40.dp, height = 34.dp)) {
+        val w = size.width
+        val h = size.height
+        val padX = w * 0.04f
+        val ledY = h * 0.14f
+        val ledW = w * 0.22f
+        val ledH = h * 0.12f
+
+        // Two corner RJ45 LEDs: left = Link/Status, right = Activity
+        if (linkLit) {
+            drawRoundRect(
+                color = linkColor.copy(alpha = 0.35f),
+                topLeft = Offset(padX + w * 0.02f, ledY - h * 0.05f),
+                size = Size(ledW + w * 0.08f, ledH + h * 0.10f),
+                cornerRadius = CornerRadius(6f, 6f)
+            )
+        }
+        drawRoundRect(
+            color = linkColor,
+            topLeft = Offset(padX + w * 0.06f, ledY),
+            size = Size(ledW, ledH),
+            cornerRadius = CornerRadius(3f, 3f)
+        )
+
+        val actX = w - padX - w * 0.06f - ledW
+        if (activityLit) {
+            drawRoundRect(
+                color = activityColor.copy(alpha = 0.38f),
+                topLeft = Offset(actX - w * 0.04f, ledY - h * 0.05f),
+                size = Size(ledW + w * 0.08f, ledH + h * 0.10f),
+                cornerRadius = CornerRadius(6f, 6f)
+            )
+        }
+        drawRoundRect(
+            color = activityColor,
+            topLeft = Offset(actX, ledY),
+            size = Size(ledW, ledH),
+            cornerRadius = CornerRadius(3f, 3f)
+        )
+
+        // Outer RJ45 housing
+        val boxTop = h * 0.32f
+        val boxH = h * 0.64f
+        drawRoundRect(
+            color = borderColor,
+            topLeft = Offset(padX, boxTop),
+            size = Size(w - padX * 2, boxH),
+            cornerRadius = CornerRadius(7f, 7f)
+        )
+        drawRoundRect(
+            color = bodyColor,
+            topLeft = Offset(padX + 2.2f, boxTop + 2.2f),
+            size = Size(w - padX * 2 - 4.4f, boxH - 4.4f),
+            cornerRadius = CornerRadius(5f, 5f)
+        )
+
+        // Top latch cutout
+        val notchW = w * 0.34f
+        val notchH = h * 0.13f
+        drawRoundRect(
+            color = Color(0xFF0A0D12),
+            topLeft = Offset((w - notchW) / 2f, boxTop + boxH * 0.08f),
+            size = Size(notchW, notchH),
+            cornerRadius = CornerRadius(2f, 2f)
+        )
+
+        // Stepped inner opening
+        val innerW = w * 0.68f
+        val innerH = boxH * 0.56f
+        val innerX = (w - innerW) / 2f
+        val innerY = boxTop + boxH * 0.24f
+        drawRoundRect(
+            color = Color(0xFF0A0D12),
+            topLeft = Offset(innerX, innerY),
+            size = Size(innerW, innerH),
+            cornerRadius = CornerRadius(3f, 3f)
+        )
+
+        // 8 golden RJ45 contact pins
+        val pins = 8
+        val pinGap = innerW * 0.78f / (pins - 1)
+        val pinStart = innerX + innerW * 0.11f
+        val pinW = (pinGap * 0.42f).coerceAtLeast(1.8f)
+        val pinH = innerH * 0.38f
+        val pinY = innerY + innerH - pinH - 1.5f
+        for (i in 0 until pins) {
+            drawRoundRect(
+                color = pinColor,
+                topLeft = Offset(pinStart + i * pinGap - pinW / 2f, pinY),
+                size = Size(pinW, pinH),
+                cornerRadius = CornerRadius(1.2f, 1.2f)
+            )
+        }
     }
 }
