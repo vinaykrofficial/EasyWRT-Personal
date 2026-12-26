@@ -52,6 +52,20 @@ enum class NativeTool(val title: String) {
 }
 
 @Composable
+private fun InfoRow(label: String, value: String) {
+    val c = LocalEasyWRTColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = c.text2, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text(value, color = c.text1, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 fun NativeToolScreen(
     tool: NativeTool,
     snap: DashboardSnapshot,
@@ -74,6 +88,11 @@ fun NativeToolScreen(
     var tsDevices by remember(tool) { mutableStateOf<List<TailscaleDevice>>(emptyList()) }
     var services by remember(tool) { mutableStateOf<List<String>>(emptyList()) }
     var cronDraft by remember(tool) { mutableStateOf("") }
+    var abTab by remember(tool) { mutableIntStateOf(0) } // 0=Overview, 1=Statistics, 2=Lists, 3=Log
+    var abDetails by remember(tool) { mutableStateOf(AdblockDetails()) }
+    var abLog by remember(tool) { mutableStateOf("") }
+    var abCheckDomain by remember(tool) { mutableStateOf("") }
+    var abCheckResult by remember(tool) { mutableStateOf<String?>(null) }
 
     fun loadTool(keepStatus: Boolean = false) {
         scope.launch {
@@ -89,6 +108,11 @@ fun NativeToolScreen(
                 }
                 NativeTool.FIREWALL -> {
                     fwRules = client.fetchFirewallRules()
+                    ""
+                }
+                NativeTool.ADBLOCK -> {
+                    abDetails = client.fetchAdblockDetails()
+                    abLog = client.fetchAdblockLog()
                     ""
                 }
                 NativeTool.SOFTWARE -> {
@@ -605,89 +629,275 @@ fun NativeToolScreen(
 
             NativeTool.ADBLOCK -> {
                 item {
-                    val ab = snap.adblock
-                    SectionCard(
-                        title = "adblock-lean-plus",
-                        trailing = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                StatusDot(if (ab.running) c.green else c.amber, 8)
-                                Text(
-                                    if (ab.running) "Active" else ab.state.ifBlank { "Stopped" },
-                                    color = if (ab.running) c.green else c.amber,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
+                    val tabs = listOf("Overview", "Statistics", "Lists", "Log")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        tabs.forEachIndexed { idx, label ->
+                            val selected = abTab == idx
+                            FilterChip(
+                                selected = selected,
+                                onClick = { abTab = idx },
+                                label = { Text(label, fontSize = 12.sp, maxLines = 1) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = c.blue.copy(alpha = 0.16f),
+                                    selectedLabelColor = c.blue
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = c.border,
+                                    selectedBorderColor = c.blue
                                 )
+                            )
+                        }
+                    }
+                }
+                when (abTab) {
+                    0 -> {
+                        item {
+                            val ab = snap.adblock
+                            SectionCard(
+                                title = "Status",
+                                trailing = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        StatusDot(if (ab.running) c.green else c.amber, 8)
+                                        Text(
+                                            if (ab.running) "Active" else ab.state.ifBlank { "Stopped" },
+                                            color = if (ab.running) c.green else c.amber,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    InfoRow("Domains blocked", "%,d".format(ab.blocklistEntries))
+                                    if (abDetails.lastUpdate.isNotBlank()) InfoRow("Lists last updated", abDetails.lastUpdate)
+                                    if (abDetails.schedule.isNotBlank()) InfoRow("Automatic update", abDetails.schedule)
+                                    InfoRow("Start at boot", if (abDetails.enabledAtBoot) "Yes" else "No")
+                                    if (abDetails.dnsmasqState.isNotBlank()) InfoRow("dnsmasq", abDetails.dnsmasqState)
+                                    if (abDetails.version.isNotBlank()) InfoRow("Version", abDetails.version)
+                                    InfoRow("Last 24 hours", "${ab.totalQueries} queries, ${ab.blockedQueries} blocked (${ab.blockedPct}%)")
+                                    if (abDetails.upstreamMs > 0) InfoRow("Upstream answer time", "${abDetails.upstreamMs} ms")
+                                    InfoRow("Encrypted DNS (DoH)", if (abDetails.dohEnabled) "ON" else "OFF")
+                                    InfoRow("Block DNS bypass", if (abDetails.bypassBlocked) "ON" else "OFF")
+                                }
                             }
                         }
-                    ) {
-                        ProgressMetric(
-                            label = "Blocked ratio (24h)",
-                            valueText = "${ab.blockedPct}% (${ab.blockedQueries} / ${ab.totalQueries})",
-                            fraction = if (ab.totalQueries > 0) ab.blockedQueries.toFloat() / ab.totalQueries else 0f,
-                            barColor = c.red
-                        )
-                    }
-                }
-                item {
-                    val ab = snap.adblock
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MetricTile("Queries (24h)", "${ab.totalQueries}", c.text1, Modifier.weight(1f))
-                            MetricTile("Blocked (24h)", "${ab.blockedQueries}", c.red, Modifier.weight(1f))
+                        item {
+                            SectionCard(title = "Service Controls · ${snap.adblock.listsCount} lists") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                                            onClick = { scope.launch { client.runAdblockAction("reload"); statusMsg = "Updating blocklists…"; onRefreshSnap(); loadTool(true) } }
+                                        ) { Text("Update lists", fontSize = 12.sp) }
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            onClick = { scope.launch { client.runAdblockAction("restart"); statusMsg = "Restarted adblock-lean-plus"; onRefreshSnap(); loadTool(true) } }
+                                        ) { Text("Restart", fontSize = 12.sp) }
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            onClick = { scope.launch { client.runAdblockAction("pause"); statusMsg = "Paused adblock-lean-plus"; onRefreshSnap(); loadTool(true) } }
+                                        ) { Text("Pause", color = c.amber, fontSize = 12.sp) }
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            onClick = { scope.launch { client.runAdblockAction("resume"); statusMsg = "Resumed adblock-lean-plus"; onRefreshSnap(); loadTool(true) } }
+                                        ) { Text("Resume", color = c.green, fontSize = 12.sp) }
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            onClick = { scope.launch { client.runAdblockAction("stop"); statusMsg = "Stopped adblock-lean-plus"; onRefreshSnap(); loadTool(true) } }
+                                        ) { Text("Stop", color = c.red, fontSize = 12.sp) }
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            onClick = {
+                                                val next = if (abDetails.enabledAtBoot) "disable" else "enable"
+                                                scope.launch {
+                                                    client.runAdblockAction(next)
+                                                    statusMsg = if (next == "enable") "Enabled at boot" else "Disabled at boot"
+                                                    loadTool(true)
+                                                }
+                                            }
+                                        ) { Text(if (abDetails.enabledAtBoot) "Disable boot" else "Enable boot", fontSize = 12.sp) }
+                                    }
+                                }
+                            }
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MetricTile("Blocklist entries", "${ab.blocklistEntries}", c.blue, Modifier.weight(1f))
-                            MetricTile("DNS latency", if (ab.avgLatencyUs > 0) "${ab.avgLatencyUs} µs" else "—", c.green, Modifier.weight(1f))
+                        item {
+                            SectionCard(title = "Would this domain be blocked?") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = abCheckDomain,
+                                            onValueChange = { abCheckDomain = it },
+                                            placeholder = { Text("ads.example.com", fontSize = 13.sp) },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Button(
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                                            onClick = { scope.launch { abCheckResult = client.checkAdblockDomain(abCheckDomain) } }
+                                        ) { Text("Check", fontSize = 12.sp) }
+                                    }
+                                    if (!abCheckResult.isNullOrBlank()) {
+                                        Text(
+                                            abCheckResult!!,
+                                            color = if (abCheckResult!!.startsWith("BLOCKED")) c.red else c.text2,
+                                            fontSize = 12.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-                if (snap.adblock.qSeries.isNotEmpty()) {
-                    item {
-                        val ab = snap.adblock
-                        val maxQ = ab.qSeries.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-                        SectionCard(title = "24-Hour Query Activity") {
-                            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
-                                val n = ab.qSeries.size
-                                val slot = size.width / n
-                                val bw = (slot * 0.65f).coerceAtLeast(3f)
-                                for (i in 0 until n) {
-                                    val qh = size.height * (ab.qSeries[i].toFloat() / maxQ)
-                                    val bh = size.height * ((ab.bSeries.getOrNull(i) ?: 0L).toFloat() / maxQ)
-                                    val x = i * slot
-                                    drawRoundRect(c.blue.copy(alpha = 0.25f), androidx.compose.ui.geometry.Offset(x, size.height - qh), androidx.compose.ui.geometry.Size(bw, qh), androidx.compose.ui.geometry.CornerRadius(4f, 4f))
-                                    drawRoundRect(c.red.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(x, size.height - bh), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(4f, 4f))
+                        if (abDetails.flashLine.isNotBlank()) {
+                            item {
+                                SectionCard(title = "Router resources") {
+                                    Text(abDetails.flashLine, color = c.text2, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                                 }
                             }
                         }
                     }
-                }
-                item {
-                    SectionCard(title = "Service Controls · ${snap.adblock.listsCount} active lists") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = c.blue),
-                                    onClick = { scope.launch { client.runAdblockAction("restart"); statusMsg = "Restarted adblock-lean-plus"; onRefreshSnap() } }
-                                ) { Text("Restart", fontSize = 12.sp) }
-                                OutlinedButton(
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    onClick = { scope.launch { client.runAdblockAction("reload"); statusMsg = "Updating blocklists…"; onRefreshSnap() } }
-                                ) { Text("Update", fontSize = 12.sp) }
+                    1 -> {
+                        item {
+                            val ab = snap.adblock
+                            SectionCard(title = "Blocked ratio (24h)") {
+                                ProgressMetric(
+                                    label = "Blocked",
+                                    valueText = "${ab.blockedPct}% (${ab.blockedQueries} / ${ab.totalQueries})",
+                                    fraction = if (ab.totalQueries > 0) ab.blockedQueries.toFloat() / ab.totalQueries else 0f,
+                                    barColor = c.red
+                                )
                             }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    onClick = { scope.launch { client.runAdblockAction("pause"); statusMsg = "Paused adblock-lean-plus"; onRefreshSnap() } }
-                                ) { Text("Pause", color = c.amber, fontSize = 12.sp) }
-                                OutlinedButton(
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    onClick = { scope.launch { client.runAdblockAction("resume"); statusMsg = "Resumed adblock-lean-plus"; onRefreshSnap() } }
-                                ) { Text("Resume", color = c.green, fontSize = 12.sp) }
+                        }
+                        item {
+                            val ab = snap.adblock
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    MetricTile("Queries (24h)", "${ab.totalQueries}", c.text1, Modifier.weight(1f))
+                                    MetricTile("Blocked (24h)", "${ab.blockedQueries}", c.red, Modifier.weight(1f))
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    MetricTile("Blocklist entries", "${ab.blocklistEntries}", c.blue, Modifier.weight(1f))
+                                    MetricTile("DNS latency", if (ab.avgLatencyUs > 0) "${ab.avgLatencyUs} µs" else "—", c.green, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        if (snap.adblock.qSeries.isNotEmpty()) {
+                            item {
+                                val ab = snap.adblock
+                                val maxQ = ab.qSeries.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+                                SectionCard(title = "24-Hour Query Activity") {
+                                    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxWidth().height(92.dp)) {
+                                        val n = ab.qSeries.size
+                                        val slot = size.width / n
+                                        val bw = (slot * 0.65f).coerceAtLeast(3f)
+                                        for (i in 0 until n) {
+                                            val qh = size.height * (ab.qSeries[i].toFloat() / maxQ)
+                                            val bh = size.height * ((ab.bSeries.getOrNull(i) ?: 0L).toFloat() / maxQ)
+                                            val x = i * slot
+                                            drawRoundRect(c.blue.copy(alpha = 0.25f), androidx.compose.ui.geometry.Offset(x, size.height - qh), androidx.compose.ui.geometry.Size(bw, qh), androidx.compose.ui.geometry.CornerRadius(4f, 4f))
+                                            drawRoundRect(c.red.copy(alpha = 0.85f), androidx.compose.ui.geometry.Offset(x, size.height - bh), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(4f, 4f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (abDetails.topBlocked.isNotEmpty()) {
+                            item {
+                                SectionCard(title = "Top blocked domains") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        abDetails.topBlocked.forEach { (dom, cnt) -> InfoRow(dom, "%,d".format(cnt)) }
+                                    }
+                                }
+                            }
+                        }
+                        if (abDetails.topAllowed.isNotEmpty()) {
+                            item {
+                                SectionCard(title = "Top allowed domains") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        abDetails.topAllowed.forEach { (dom, cnt) -> InfoRow(dom, "%,d".format(cnt)) }
+                                    }
+                                }
+                            }
+                        }
+                        if (abDetails.topClients.isNotEmpty()) {
+                            item {
+                                SectionCard(title = "Top clients") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        abDetails.topClients.forEach { (cli, cnt) -> InfoRow(cli, "%,d".format(cnt)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    2 -> {
+                        item {
+                            SectionCard(
+                                title = "Blocklists (${abDetails.lists.size})",
+                                trailing = {
+                                    TextButton(onClick = { scope.launch { client.runAdblockAction("reload"); statusMsg = "Updating blocklists…"; onRefreshSnap(); loadTool(true) } }) {
+                                        Text("Update now", color = c.blue, fontSize = 12.sp)
+                                    }
+                                }
+                            ) {
+                                if (abDetails.lists.isEmpty()) {
+                                    Text("No blocklists reported by router.", color = c.text2, fontSize = 12.sp)
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        abDetails.lists.forEachIndexed { idx, entry ->
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    StatusDot(if (entry.ok) c.green else c.red, 7)
+                                                    Text(entry.name, color = c.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                                }
+                                                if (entry.url.isNotBlank()) {
+                                                    Text(entry.url, color = c.text3, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                }
+                                                val meta = buildList {
+                                                    if (entry.entries > 0) add("%,d entries".format(entry.entries))
+                                                    if (entry.unique >= 0) add("%,d unique".format(entry.unique))
+                                                    if (entry.sizeBytes > 0) add(fmtBytes(entry.sizeBytes))
+                                                }.joinToString(" · ")
+                                                if (meta.isNotBlank()) Text(meta, color = c.text2, fontSize = 11.sp)
+                                            }
+                                            if (idx < abDetails.lists.lastIndex) HorizontalDivider(color = c.border, thickness = 0.6.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        item {
+                            SectionCard(
+                                title = "adblock-lean log",
+                                trailing = {
+                                    TextButton(onClick = { scope.launch { abLog = client.fetchAdblockLog() } }) {
+                                        Text("Refresh", color = c.blue, fontSize = 12.sp)
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    abLog.ifBlank { "No log entries loaded." },
+                                    color = c.text2,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
                             }
                         }
                     }

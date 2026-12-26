@@ -1255,5 +1255,114 @@ class UbusClient(private val config: RouterConfig) {
         return execCommand("/etc/init.d/adblock-lean", listOf(action), readTimeoutMs = 15000)
     }
 
+    suspend fun fetchAdblockDetails(): AdblockDetails {
+        val st = call("luci.adblock-lean", "status")
+        val stats = call("luci.adblock-lean", "get_stats")
+        val lists = mutableListOf<AdblockListEntry>()
+        val listsArr = st?.optJSONArray("lists")
+        if (listsArr != null) {
+            for (i in 0 until listsArr.length()) {
+                val o = listsArr.optJSONObject(i) ?: continue
+                lists.add(
+                    AdblockListEntry(
+                        name = o.optString("name").ifBlank { o.optString("url") },
+                        url = o.optString("url"),
+                        entries = o.optLong("entries", 0L),
+                        unique = o.optLong("unique", -1L),
+                        sizeBytes = o.optLong("bytes", o.optLong("size", 0L)),
+                        ok = o.optBoolean("ok", true)
+                    )
+                )
+            }
+        }
+        fun topPairs(arr: JSONArray?): List<Pair<String, Long>> {
+            if (arr == null) return emptyList()
+            val out = mutableListOf<Pair<String, Long>>()
+            for (i in 0 until minOf(arr.length(), 15)) {
+                val a = arr.optJSONArray(i)
+                if (a != null && a.length() >= 2) {
+                    out.add(a.optString(0) to a.optLong(1, 0L))
+                } else {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val k = o.optString("domain").ifBlank { o.optString("name").ifBlank { o.optString("client") } }
+                    val v = o.optLong("count", o.optLong("hits", o.optLong("queries", 0L)))
+                    if (k.isNotBlank()) out.add(k to v)
+                }
+            }
+            return out
+        }
+        val cronOut = execCommand("/bin/sh", listOf("-c", "crontab -l 2>/dev/null | grep -i adblock-lean | head -n 1")).trim()
+        val memOut = execCommand("/bin/sh", listOf("-c", "df -h /overlay 2>/dev/null | tail -n 1")).trim()
+        val bootEnabled = execCommand("/etc/init.d/adblock-lean", listOf("enabled")).let { true }
+        val bootCheck = call("file", "exec", JSONObject().put("command", "/etc/init.d/adblock-lean").put("params", JSONArray().put("enabled")))
+        val enabledAtBoot = (bootCheck?.optInt("code", -1) == 0) && bootEnabled
+        return AdblockDetails(
+            version = st?.optString("version").orEmpty(),
+            dnsmasqState = st?.optString("dnsmasq").orEmpty(),
+            lastUpdate = st?.optString("last_update").orEmpty().ifBlank { st?.optString("updated").orEmpty() },
+            schedule = cronOut,
+            enabledAtBoot = enabledAtBoot,
+            dohEnabled = st?.optBoolean("doh", false) == true,
+            bypassBlocked = st?.optBoolean("block_bypass", false) == true,
+            upstreamMs = stats?.optLong("upstream_ms", 0L) ?: 0L,
+            flashLine = memOut,
+            lists = lists,
+            topBlocked = topPairs(stats?.optJSONArray("top_blocked")),
+            topAllowed = topPairs(stats?.optJSONArray("top_allowed")),
+            topClients = topPairs(stats?.optJSONArray("top_clients"))
+        )
+    }
+
+    suspend fun fetchAdblockLog(): String {
+        val rpc = call("luci.adblock-lean", "get_log")?.optString("log").orEmpty()
+        if (rpc.isNotBlank()) return rpc
+        return execCommand("/bin/sh", listOf("-c", "logread 2>/dev/null | grep -i adblock-lean | tail -n 120"))
+            .ifBlank { "No adblock-lean log entries found." }
+    }
+
+    suspend fun checkAdblockDomain(domain: String): String {
+        val clean = domain.trim().lowercase().removePrefix("http://").removePrefix("https://").substringBefore("/")
+        if (clean.isBlank()) return "Enter a domain name."
+        val rpc = call("luci.adblock-lean", "check", JSONObject().put("domain", clean))
+        if (rpc != null) {
+            val blocked = rpc.optBoolean("blocked", false)
+            val list = rpc.optString("list")
+            return if (blocked) "BLOCKED${if (list.isNotBlank()) " by $list" else ""}" else "Not blocked"
+        }
+        val safe = clean.replace(Regex("[^a-z0-9.-]"), "")
+        val res = execCommand("/bin/sh", listOf("-c", "nslookup $safe 127.0.0.1 2>&1 | tail -n 6"))
+        return when {
+            res.contains("0.0.0.0") || res.contains("::") || res.contains("NXDOMAIN", ignoreCase = true) ->
+                "BLOCKED (resolved to sinkhole/NXDOMAIN)\n$res"
+            res.isNotBlank() -> "Allowed / resolved:\n$res"
+            else -> "No response from router DNS."
+        }
+    }
+
     suspend fun reboot(): Boolean = call("system", "reboot") != null
 }
+
+data class AdblockListEntry(
+    val name: String,
+    val url: String = "",
+    val entries: Long = 0L,
+    val unique: Long = -1L,
+    val sizeBytes: Long = 0L,
+    val ok: Boolean = true
+)
+
+data class AdblockDetails(
+    val version: String = "",
+    val dnsmasqState: String = "",
+    val lastUpdate: String = "",
+    val schedule: String = "",
+    val enabledAtBoot: Boolean = true,
+    val dohEnabled: Boolean = false,
+    val bypassBlocked: Boolean = false,
+    val upstreamMs: Long = 0L,
+    val flashLine: String = "",
+    val lists: List<AdblockListEntry> = emptyList(),
+    val topBlocked: List<Pair<String, Long>> = emptyList(),
+    val topAllowed: List<Pair<String, Long>> = emptyList(),
+    val topClients: List<Pair<String, Long>> = emptyList()
+)
