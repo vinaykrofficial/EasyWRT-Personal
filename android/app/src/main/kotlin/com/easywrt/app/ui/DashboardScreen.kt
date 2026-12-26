@@ -19,7 +19,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -360,6 +363,37 @@ fun DashboardScreen(
 
         // Ports status widget
         item {
+            val prevSamples = remember { mutableMapOf<String, Triple<Long, Long, Long>>() }
+            val portRates = remember { mutableStateMapOf<String, Pair<Double, Double>>() }
+            LaunchedEffect(snap.ports) {
+                val now = System.currentTimeMillis()
+                for (p in snap.ports) {
+                    val prev = prevSamples[p.device]
+                    if (prev != null) {
+                        val dt = (now - prev.first) / 1000.0
+                        if (dt >= 0.4) {
+                            val rxRate = if (p.rxBytes >= prev.second) (p.rxBytes - prev.second) * 8.0 / dt else 0.0
+                            val txRate = if (p.txBytes >= prev.third) (p.txBytes - prev.third) * 8.0 / dt else 0.0
+                            portRates[p.device] = rxRate to txRate
+                            prevSamples[p.device] = Triple(now, p.rxBytes, p.txBytes)
+                        }
+                    } else {
+                        prevSamples[p.device] = Triple(now, p.rxBytes, p.txBytes)
+                    }
+                }
+            }
+            fun fmtCompactBytes(b: Long): String = when {
+                b >= 1_000_000_000L -> String.format("%.1fG", b / 1_000_000_000.0).replace(".0G", "G")
+                b >= 1_000_000L -> String.format("%.0fM", b / 1_000_000.0)
+                b >= 1_000L -> String.format("%.0fK", b / 1_000.0)
+                else -> "${b}B"
+            }
+            fun fmtCompactRate(bps: Double): String = when {
+                bps >= 1_000_000_000.0 -> String.format("%.1fG", bps / 1_000_000_000.0)
+                bps >= 1_000_000.0 -> String.format("%.1fM", bps / 1_000_000.0).replace(".0M", "M")
+                bps >= 1_000.0 -> String.format("%.0fK", bps / 1_000.0)
+                else -> "0"
+            }
             SectionCard(title = "Ports") {
                 if (snap.ports.isEmpty()) {
                     Text("No builtin ports reported.", color = c.text3, fontSize = 12.sp)
@@ -415,6 +449,32 @@ fun DashboardScreen(
                                 Spacer(Modifier.height(5.dp))
                                 Text(p.device, color = c.text1, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(if (p.up) (if (p.speedMbps >= 1000) "${p.speedMbps / 1000}G" else "${p.speedMbps}M") else "—", color = c.text2, fontSize = 10.sp)
+                                if (p.up || (p.rxBytes + p.txBytes) > 0L) {
+                                    val rates = portRates[p.device]
+                                    val totalRate = (rates?.first ?: 0.0) + (rates?.second ?: 0.0)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "↓${fmtCompactBytes(p.rxBytes)}",
+                                        color = c.green,
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        "↑${fmtCompactBytes(p.txBytes)}",
+                                        color = c.blue,
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        if (totalRate > 0) "${fmtCompactRate(totalRate)}bps" else "0 bps",
+                                        color = if (totalRate > 0) c.amber else c.text3,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
