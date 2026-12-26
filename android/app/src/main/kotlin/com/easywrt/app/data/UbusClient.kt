@@ -602,42 +602,19 @@ class UbusClient(private val config: RouterConfig) {
         )
 
         val activityObj = call("easywrt.activity", "snapshot")
-        val appCounts = mutableMapOf<String, Long>()
-        fun classifyDomain(d: String): String {
-            val h = d.lowercase(Locale.US)
-            return when {
-                "youtube" in h || "ytimg" in h || "googlevideo" in h -> "YouTube"
-                "whatsapp" in h -> "WhatsApp"
-                "instagram" in h || "cdninstagram" in h -> "Instagram"
-                "facebook" in h || "fbcdn" in h || "meta." in h -> "Meta"
-                "google" in h || "gstatic" in h || "googleapis" in h -> "Google"
-                "apple" in h || "icloud" in h || "mzstatic" in h -> "Apple"
-                "microsoft" in h || "windows" in h || "live.com" in h || "office" in h -> "Microsoft"
-                "netflix" in h || "nflx" in h -> "Netflix"
-                "amazon" in h || "aws" in h || "cloudfront" in h -> "Amazon"
-                "cloudflare" in h -> "Cloudflare"
-                "github" in h -> "GitHub"
-                "telegram" in h || "t.me" in h -> "Telegram"
-                "discord" in h -> "Discord"
-                "spotify" in h -> "Spotify"
-                "reddit" in h -> "Reddit"
-                "x.com" in h || "twitter" in h || "twimg" in h -> "X"
-                else -> h.split(".").takeLast(2).joinToString(".")
+        val topApps = mutableListOf<Pair<String, Long>>()
+        fun takeRows(arr: JSONArray?) {
+            if (arr == null) return
+            for (i in 0 until minOf(arr.length(), 8)) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name").ifBlank { o.optString("app") }
+                val q = o.optLong("queries", 0L)
+                if (name.isNotBlank() && q > 0L) topApps.add(name to q)
             }
         }
-        val domObj = activityObj?.optJSONObject("domains")
-        if (domObj != null) {
-            val dk = domObj.keys()
-            while (dk.hasNext()) {
-                val dom = dk.next()
-                val cnt = domObj.optLong(dom, 0L)
-                if (cnt > 0L) {
-                    val app = classifyDomain(dom)
-                    appCounts[app] = (appCounts[app] ?: 0L) + cnt
-                }
-            }
-        }
-        val topApps = appCounts.entries.sortedByDescending { it.value }.take(8).map { it.key to it.value }
+        takeRows(activityObj?.optJSONArray("apps"))
+        if (topApps.isEmpty()) takeRows(activityObj?.optJSONArray("sites"))
+        if (topApps.isEmpty()) takeRows(activityObj?.optJSONArray("domains"))
 
         return DashboardSnapshot(
             board = board,

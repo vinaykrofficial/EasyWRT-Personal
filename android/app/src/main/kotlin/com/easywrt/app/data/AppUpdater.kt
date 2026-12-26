@@ -11,7 +11,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-const val CURRENT_APP_VERSION = "1.2.19"
+const val CURRENT_APP_VERSION = "1.2.20"
 
 fun compareSemver(a: String, b: String): Int {
     val pa = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
