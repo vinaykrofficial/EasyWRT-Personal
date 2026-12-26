@@ -9,6 +9,7 @@
 'require cortex.radio as radio';
 'require cortex.recognition as recognition';
 'require cortex.activity as dnsActivity';
+'require cortex.world as W';
 
 /*
  * Parts of view/cortex/dashboard.js, kept apart so the view stays small:
@@ -20,10 +21,11 @@
  * Licensed to the public under the Apache License 2.0.
  */
 
-const DEFAULT = [ 'aps', 'clients', 'apps', 'adguard', 'adblocklean', 'thermal', 'vpn', 'traffic', 'tech', 'channels', 'retries', 'connectivity', 'signal' ];
+const DEFAULT = [ 'aps', 'clients', 'apps', 'adguard', 'adblocklean', 'datamap', 'thermal', 'vpn', 'traffic', 'tech', 'channels', 'retries', 'connectivity', 'signal' ];
 const engine = rpc.declare({ object: 'easywrt.protection', method: 'engine', params: ['summary'] });
 const ablStatus = rpc.declare({ object: 'luci.adblock-lean', method: 'status', expect: { '': {} } });
 const ablStats = rpc.declare({ object: 'luci.adblock-lean', method: 'get_stats', expect: { '': {} } });
+const callMapData = rpc.declare({ object: 'easywrt.map', method: 'data', expect: { '': {} } });
 const toggle = rpc.declare({ object: 'easywrt.protection', method: 'toggle', params: ['enabled'] });
 
 function guardMark(home) {
@@ -239,6 +241,19 @@ return baseclass.extend({
 					});
 				}
 				return this.adblockLeanCard(state);
+			},
+			datamap: () => {
+				const state = v.mapState ||= { lam: 78, phi: 18 };
+				if (!state.busy && Date.now() >= (state.next || 0)) {
+					state.busy = true;
+					L.resolveDefault(callMapData(), null).then((d) => {
+						state.data = d;
+						state.busy = false;
+						state.next = Date.now() + 30000;
+						if (v.widgets) v.drawWidgets?.();
+					});
+				}
+				return this.dataMapCard(state);
 			},
 			/* Application: traffic per application this period (nlbwmon) */
 			traffic: () => {
@@ -518,6 +533,117 @@ return baseclass.extend({
 		return [...new Set(keys.filter(k => Object.prototype.hasOwnProperty.call(this.names(), k)))];
 	},
 
+	dataMapCard(state = {}) {
+		const HOME = 'IN', rad = Math.PI / 180;
+		const d = state.data;
+		const body = [];
+		const link = E('a', { href: L.url('admin/map') }, [ _('Open Data Map') ]);
+		if (d === undefined) {
+			body.push(E('span', {}, [ _('Loading data map…') ]));
+			return box(_('Data Map'), body, null, 'u-w-half ew-guard');
+		}
+		const obj = (o) => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+		const dkey = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+		const geo = obj(obj(obj(d && d.days)[dkey(new Date())]).geo);
+		const cMap = obj(geo.c);
+		const total = Object.values(cMap).reduce((a, b) => a + (+b || 0), 0);
+		const real = Object.entries(cMap).filter(([cc, val]) => val > 0 && /^[A-Z]{2}$/.test(cc)).sort((a, b) => b[1] - a[1]);
+		const homeVal = +cMap[HOME] || 0;
+		const homePct = total ? Math.round((homeVal / total) * 100) : 0;
+		const pf = (val) => { const p = total ? (val / total) * 100 : 0; return p >= 10 ? Math.round(p) + '%' : p >= 1 ? p.toFixed(1).replace(/\.0$/, '') + '%' : p > 0 ? '<1%' : '0%'; };
+		const flag = (cc) => /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65)) : '🌐';
+		let rnames = null; try { rnames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+		const cname = (cc) => (rnames && rnames.of(cc)) || cc;
+
+		const cv = E('canvas', { width: 220, height: 150, style: 'width:100%;max-width:220px;height:150px;display:block;cursor:grab;touch-action:none' });
+		const land = state.land ||= (() => {
+			const pts = [];
+			(W.rows || []).forEach((r, ri) => {
+				const lat = W.lat0 - ri * W.step;
+				const bits = [...r].map((h) => parseInt(h, 16).toString(2).padStart(4, '0')).join('');
+				const dl = W.step / Math.max(0.25, Math.cos(lat * rad));
+				for (let lon = -180 + dl / 2; lon < 180; lon += dl) {
+					const i = Math.floor((lon + 180) / W.step);
+					if (bits[i] === '1') pts.push([lon * rad, Math.sin(lat * rad), Math.cos(lat * rad)]);
+				}
+			});
+			return pts;
+		})();
+		const cen = (cc) => (W.c && W.c[cc]) || null;
+		const draw = () => {
+			const ctx = cv.getContext('2d');
+			const w = cv.width, h = cv.height, R = 64, cx = w / 2, cy = h / 2;
+			const dark = document.documentElement.getAttribute('data-darkmode') === 'true';
+			ctx.clearRect(0, 0, w, h);
+			const gr = ctx.createRadialGradient(cx - 22, cy - 22, 8, cx, cy, R);
+			gr.addColorStop(0, dark ? '#202631' : '#f4f7fb');
+			gr.addColorStop(1, dark ? '#161b23' : '#e6ecf4');
+			ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = gr; ctx.fill();
+			ctx.strokeStyle = dark ? 'rgba(255,255,255,.12)' : 'rgba(15,23,42,.1)'; ctx.lineWidth = 1; ctx.stroke();
+			const l0 = state.lam * rad, f0 = state.phi * rad, sf = Math.sin(f0), cf = Math.cos(f0);
+			ctx.fillStyle = dark ? '#5b6678' : '#b7c2d0';
+			for (const [lon, sp, cp] of land) {
+				const l = lon - l0, cl = Math.cos(l), Z = sf * sp + cf * cp * cl;
+				if (Z <= 0) continue;
+				const X = cp * Math.sin(l), Y = cf * sp - sf * cp * cl;
+				ctx.globalAlpha = 0.28 + 0.72 * Z;
+				ctx.beginPath(); ctx.arc(cx + R * X, cy - R * Y, 1.35 * (0.6 + 0.4 * Z), 0, Math.PI * 2); ctx.fill();
+			}
+			const proj = (lon, lat) => {
+				const l = lon * rad - l0, p = lat * rad, cp = Math.cos(p), sp = Math.sin(p);
+				return [cx + R * cp * Math.sin(l), cy - R * (cf * sp - sf * cp * Math.cos(l)), sf * sp + cf * cp * Math.cos(l)];
+			};
+			const homeLL = cen(HOME) || [79.6, 22.9];
+			const hp = proj(homeLL[0], homeLL[1]);
+			ctx.globalAlpha = 1;
+			real.filter(([cc]) => cc !== HOME).slice(0, 8).forEach(([cc]) => {
+				const ll = cen(cc); if (!ll) return;
+				const tp = proj(ll[0], ll[1]);
+				if (hp[2] > 0.08 && tp[2] > 0.08) {
+					ctx.strokeStyle = dark ? 'rgba(89,166,255,.65)' : 'rgba(0,111,255,.55)';
+					ctx.lineWidth = 1.4;
+					ctx.beginPath(); ctx.moveTo(hp[0], hp[1]);
+					ctx.quadraticCurveTo((hp[0] + tp[0]) / 2, (hp[1] + tp[1]) / 2 - 14, tp[0], tp[1]);
+					ctx.stroke();
+				}
+			});
+			if (hp[2] > 0.08) {
+				ctx.fillStyle = '#16a34a';
+				ctx.beginPath(); ctx.arc(hp[0], hp[1], 3.5, 0, Math.PI * 2); ctx.fill();
+			}
+		};
+		let drag = null;
+		cv.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY, state.lam, state.phi]; cv.setPointerCapture(e.pointerId); });
+		cv.addEventListener('pointermove', (e) => {
+			if (!drag) return;
+			state.lam = drag[2] - (e.clientX - drag[0]) * 1.1;
+			state.phi = Math.max(-55, Math.min(65, drag[3] + (e.clientY - drag[1]) * 1.1));
+			draw();
+		});
+		cv.addEventListener('pointerup', () => { drag = null; });
+		cv.addEventListener('pointercancel', () => { drag = null; });
+		draw();
+
+		const statsCol = E('div', { style: 'display:flex;flex-direction:column;gap:6px;flex:1;min-width:130px' }, total ? [
+			E('div', { style: 'font-size:28px;font-weight:700;line-height:1' }, [`${homePct}%`]),
+			E('div', { style: 'font-size:12px;color:var(--u-t2)' }, [_('stays in India · %d countries').format(real.length)]),
+			E('div', { style: 'display:flex;flex-direction:column;gap:4px;margin-top:4px;font-size:12px' },
+				real.slice(0, 3).map(([cc, val]) => E('div', { style: 'display:flex;justify-content:space-between' }, [
+					E('span', {}, [`${flag(cc)} ${cname(cc)}`]),
+					E('b', {}, [pf(val)])
+				])))
+		] : [
+			E('div', { style: 'font-size:13px;font-weight:600' }, [_('Live conntrack ready')]),
+			E('div', { style: 'font-size:12px;color:var(--u-t2)' }, [_('Open Data Map to inspect active endpoints.')])
+		]);
+
+		body.push(
+			E('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap' }, [ cv, statsCol ]),
+			E('div', { class: 'ew-guard-footer' }, [ E('span', { style: 'font-size:11px;color:var(--u-t3)' }, [_('Drag globe to turn')]), link ])
+		);
+		return box(_('Data Map'), body, null, 'u-w-half ew-guard');
+	},
+
 	adblockLeanCard(state = {}) {
 		const status = state.status, stats = state.stats;
 		const body = [];
@@ -596,7 +722,7 @@ return baseclass.extend({
 
 	names() {
 		return { aps: _('Top APs'), clients: _('Top Devices'), apps: _('Top Apps'), retries: _('AP Radio TX Retries'), connectivity: _('WiFi Connectivity'),
-			signal: _('Signal Strength'), channels: _('Active Channels'), tech: _('WiFi Technology'), adguard: _('AdGuard'), adblocklean: _('adblock-lean-plus'), thermal: _('Temperatures'), vpn: _('VPN Status'), traffic: _('Protocols') };
+			signal: _('Signal Strength'), channels: _('Active Channels'), tech: _('WiFi Technology'), adguard: _('AdGuard'), adblocklean: _('adblock-lean-plus'), datamap: _('Data Map'), thermal: _('Temperatures'), vpn: _('VPN Status'), traffic: _('Protocols') };
 	},
 
 	/* D06: Dashboard Widgets drawer: choose, one Reorder mode (drag the
