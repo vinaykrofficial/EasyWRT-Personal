@@ -14,6 +14,7 @@ import java.net.URLEncoder
 const val SYSTEM_FONT_NAME = "System"
 
 val POPULAR_GOOGLE_FONTS: List<String> = listOf(
+    "Google Sans Flex",
     "Inter",
     "Poppins",
     "Plus Jakarta Sans",
@@ -66,18 +67,30 @@ suspend fun fetchGoogleFontFamily(context: Context, rawName: String): Result<Fon
         }
         runCatching {
             val encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
-            val cssUrl = "https://fonts.googleapis.com/css2?family=$encoded:wght@400;500;600;700&display=swap"
-            val conn = (URL(cssUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 10000
-                // Legacy UA causes Google Fonts CSS2 to serve direct TTF URLs (not WOFF2).
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; U; Android 4.1.1; en-us)")
+            val candidates = listOf(
+                "https://fonts.googleapis.com/css2?family=$encoded:wght@400;500;600;700&display=swap",
+                "https://fonts.googleapis.com/css2?family=$encoded&display=swap"
+            )
+            var css = ""
+            var lastCode = 0
+            for (cssUrl in candidates) {
+                val conn = (URL(cssUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 10000
+                    // Legacy UA causes Google Fonts CSS2 to serve direct TTF URLs (not WOFF2).
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; U; Android 4.1.1; en-us)")
+                }
+                lastCode = conn.responseCode
+                if (lastCode in 200..299) {
+                    css = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    break
+                }
+                conn.disconnect()
             }
-            if (conn.responseCode !in 200..299) {
-                error("Font \"$name\" not found on Google Fonts (HTTP ${conn.responseCode})")
+            if (css.isBlank()) {
+                error("Font \"$name\" not found on Google Fonts (HTTP $lastCode)")
             }
-            val css = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
 
             val ttfUrl = Regex("""url\((https://fonts\.gstatic\.com/[^)]+\.ttf)\)""")
                 .find(css)?.groupValues?.get(1)

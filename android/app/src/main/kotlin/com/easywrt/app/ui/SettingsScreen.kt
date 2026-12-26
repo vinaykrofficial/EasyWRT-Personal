@@ -33,6 +33,10 @@ import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import com.easywrt.app.ui.theme.POPULAR_GOOGLE_FONTS
 import com.easywrt.app.ui.theme.SYSTEM_FONT_NAME
 import com.easywrt.app.ui.theme.ThemeMode
+import com.easywrt.app.ui.theme.fetchGoogleFontFamily
+import com.easywrt.app.ui.theme.loadCachedFontFamily
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 
 private data class MenuEntry(
     val label: String,
@@ -70,6 +74,23 @@ fun SettingsScreen(
     var query by remember { mutableStateOf("") }
     var fontExpanded by remember { mutableStateOf(false) }
     var customFontDraft by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    val previewFamilies = remember { mutableStateMapOf<String, FontFamily>() }
+    LaunchedEffect(fontExpanded) {
+        if (fontExpanded) {
+            previewFamilies[SYSTEM_FONT_NAME] = FontFamily.Default
+            POPULAR_GOOGLE_FONTS.forEach { fname ->
+                if (!previewFamilies.containsKey(fname)) {
+                    loadCachedFontFamily(ctx, fname)?.let { previewFamilies[fname] = it }
+                }
+            }
+            POPULAR_GOOGLE_FONTS.forEach { fname ->
+                if (!previewFamilies.containsKey(fname)) {
+                    fetchGoogleFontFamily(ctx, fname).onSuccess { previewFamilies[fname] = it }
+                }
+            }
+        }
+    }
     var showReboot by remember { mutableStateOf(false) }
     val q = query.trim().lowercase()
 
@@ -194,6 +215,7 @@ fun SettingsScreen(
                                                                 label = {
                                                                     Text(
                                                                         if (fname == SYSTEM_FONT_NAME) "System" else fname,
+                                                                        fontFamily = previewFamilies[fname] ?: FontFamily.Default,
                                                                         fontSize = 11.sp,
                                                                         maxLines = 1,
                                                                         overflow = TextOverflow.Ellipsis
