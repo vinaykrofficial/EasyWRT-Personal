@@ -30,6 +30,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -499,19 +501,37 @@ fun DashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                val vec = remember(name) { AppIcons.lookup(name) }
+                                val parsedPath = remember(vec) {
+                                    vec?.let { runCatching { PathParser().parsePathString(it.pathData).toPath() }.getOrNull() }
+                                }
+                                val iconTint = if (vec != null) {
+                                    val lum = 0.299f * vec.color.red + 0.587f * vec.color.green + 0.114f * vec.color.blue
+                                    if (c.isDark && lum < 0.22f) Color.White else if (!c.isDark && lum > 0.85f) c.text1 else vec.color
+                                } else badgeColor
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(RoundedCornerShape(9.dp))
-                                        .background(badgeColor.copy(alpha = 0.16f)),
+                                        .background(iconTint.copy(alpha = 0.14f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        badgeGlyph,
-                                        color = badgeColor,
-                                        fontSize = if (badgeGlyph.length > 1) 11.sp else 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    if (parsedPath != null) {
+                                        Canvas(modifier = Modifier.size(18.dp)) {
+                                            val sx = size.width / 24f
+                                            val sy = size.height / 24f
+                                            withTransform({ scale(sx, sy, pivot = Offset.Zero) }) {
+                                                drawPath(parsedPath, color = iconTint)
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            badgeGlyph,
+                                            color = iconTint,
+                                            fontSize = if (badgeGlyph.length > 1) 11.sp else 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(
