@@ -111,6 +111,11 @@ class EasyWrtStore(context: Context) {
         prefs.edit().putString("theme_mode", mode.name).apply()
     }
 
+    fun loadFontName(): String = prefs.getString("app_font", "System")?.ifBlank { "System" } ?: "System"
+    fun saveFontName(name: String) {
+        prefs.edit().putString("app_font", name.trim().ifBlank { "System" }).apply()
+    }
+
     fun isAppLockEnabled(): Boolean = prefs.getBoolean("app_lock", false)
     fun setAppLockEnabled(enabled: Boolean) { prefs.edit().putBoolean("app_lock", enabled).apply() }
 

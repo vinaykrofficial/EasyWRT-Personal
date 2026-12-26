@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
@@ -48,6 +49,7 @@ val LocalEasyWRTColors = staticCompositionLocalOf {
 @Composable
 fun EasyWRTTheme(
     mode: ThemeMode = ThemeMode.DARK,
+    fontFamily: FontFamily = FontFamily.Default,
     content: @Composable () -> Unit
 ) {
     val sysDark = isSystemInDarkTheme()
@@ -114,7 +116,7 @@ fun EasyWRTTheme(
     CompositionLocalProvider(LocalEasyWRTColors provides ext) {
         MaterialTheme(
             colorScheme = m3Scheme,
-            typography = EasyWRTTypography,
+            typography = easyWrtTypography(fontFamily),
             content = content
         )
     }

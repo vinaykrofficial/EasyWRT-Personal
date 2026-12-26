@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.DashboardSnapshot
 import com.easywrt.app.data.fmtUptime
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
+import com.easywrt.app.ui.theme.POPULAR_GOOGLE_FONTS
+import com.easywrt.app.ui.theme.SYSTEM_FONT_NAME
 import com.easywrt.app.ui.theme.ThemeMode
 
 private data class MenuEntry(
@@ -50,6 +52,10 @@ fun SettingsScreen(
     luciListState: LazyListState = rememberLazyListState(),
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
+    fontName: String = SYSTEM_FONT_NAME,
+    fontLoading: Boolean = false,
+    fontError: String? = null,
+    onSelectFont: (String) -> Unit = {},
     onToggleWifi: (String, Boolean) -> Unit,
     onOpenAirView: () -> Unit,
     onOpenTool: (NativeTool) -> Unit,
@@ -62,6 +68,8 @@ fun SettingsScreen(
 ) {
     val c = LocalEasyWRTColors.current
     var query by remember { mutableStateOf("") }
+    var fontExpanded by remember { mutableStateOf(false) }
+    var customFontDraft by remember { mutableStateOf("") }
     var showReboot by remember { mutableStateOf(false) }
     val q = query.trim().lowercase()
 
@@ -105,13 +113,110 @@ fun SettingsScreen(
                         item {
                             GroupHeader("Appearance")
                             GroupedCard {
-                                Box(modifier = Modifier.padding(12.dp)) {
-                                    SegmentedBar(
-                                        options = ThemeMode.entries.map { it.label },
-                                        selectedIndex = ThemeMode.entries.indexOf(themeMode),
-                                        onSelect = { onThemeMode(ThemeMode.entries[it]) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                Column {
+                                    Box(modifier = Modifier.padding(12.dp)) {
+                                        SegmentedBar(
+                                            options = ThemeMode.entries.map { it.label },
+                                            selectedIndex = ThemeMode.entries.indexOf(themeMode),
+                                            onSelect = { onThemeMode(ThemeMode.entries[it]) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                    HorizontalDivider(color = c.border, thickness = 0.6.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { fontExpanded = !fontExpanded }
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("App Font", color = c.text1, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                            Text("EasyWRT · 192.168.1.1 · 482 Mbps", color = c.text3, fontSize = 11.sp)
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (fontLoading) {
+                                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.8.dp, color = c.blue)
+                                            }
+                                            Text(
+                                                if (fontName == SYSTEM_FONT_NAME) "System" else fontName,
+                                                color = c.blue,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(if (fontExpanded) "▴" else "▾", color = c.text3, fontSize = 12.sp)
+                                        }
+                                    }
+                                    if (fontExpanded) {
+                                        HorizontalDivider(color = c.border, thickness = 0.6.dp)
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            if (!fontError.isNullOrBlank()) {
+                                                Text(fontError, color = c.red, fontSize = 11.sp)
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = customFontDraft,
+                                                    onValueChange = { customFontDraft = it },
+                                                    placeholder = { Text("Any Google Font (e.g. Lora)", fontSize = 12.sp) },
+                                                    singleLine = true,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Button(
+                                                    enabled = customFontDraft.isNotBlank() && !fontLoading,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = c.blue),
+                                                    onClick = { onSelectFont(customFontDraft.trim()) }
+                                                ) { Text("Apply", fontSize = 12.sp) }
+                                            }
+                                            val allFonts = listOf(SYSTEM_FONT_NAME) + POPULAR_GOOGLE_FONTS
+                                            val filteredFonts = if (customFontDraft.isBlank()) allFonts
+                                            else allFonts.filter { it.contains(customFontDraft.trim(), ignoreCase = true) }
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                filteredFonts.chunked(3).forEach { rowItems ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        rowItems.forEach { fname ->
+                                                            val selected = fontName.equals(fname, ignoreCase = true)
+                                                            FilterChip(
+                                                                modifier = Modifier.weight(1f),
+                                                                selected = selected,
+                                                                onClick = { onSelectFont(fname) },
+                                                                label = {
+                                                                    Text(
+                                                                        if (fname == SYSTEM_FONT_NAME) "System" else fname,
+                                                                        fontSize = 11.sp,
+                                                                        maxLines = 1,
+                                                                        overflow = TextOverflow.Ellipsis
+                                                                    )
+                                                                },
+                                                                colors = FilterChipDefaults.filterChipColors(
+                                                                    selectedContainerColor = c.blue.copy(alpha = 0.16f),
+                                                                    selectedLabelColor = c.blue
+                                                                ),
+                                                                border = FilterChipDefaults.filterChipBorder(
+                                                                    enabled = true,
+                                                                    selected = selected,
+                                                                    borderColor = c.border,
+                                                                    selectedBorderColor = c.blue
+                                                                )
+                                                            )
+                                                        }
+                                                        repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

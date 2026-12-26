@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -52,7 +53,10 @@ import com.easywrt.app.data.*
 import com.easywrt.app.ui.*
 import com.easywrt.app.ui.theme.EasyWRTTheme
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
+import com.easywrt.app.ui.theme.SYSTEM_FONT_NAME
 import com.easywrt.app.ui.theme.ThemeMode
+import com.easywrt.app.ui.theme.fetchGoogleFontFamily
+import com.easywrt.app.ui.theme.loadCachedFontFamily
 import com.easywrt.app.widget.EasyWrtWidgetProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,6 +96,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun EasyWRTApp(store: EasyWrtStore) {
     var themeMode by remember { mutableStateOf(store.loadThemeMode()) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var fontName by remember { mutableStateOf(store.loadFontName()) }
+    var fontFamily by remember { mutableStateOf(loadCachedFontFamily(ctx, store.loadFontName()) ?: FontFamily.Default) }
+    var fontLoading by remember { mutableStateOf(false) }
+    var fontError by remember { mutableStateOf<String?>(null) }
     var config by remember { mutableStateOf(store.loadConfig()) }
     var profiles by remember { mutableStateOf(store.loadProfiles()) }
     var appLockEnabled by remember { mutableStateOf(store.isAppLockEnabled()) }
@@ -100,8 +110,34 @@ private fun EasyWRTApp(store: EasyWrtStore) {
     var client by remember { mutableStateOf<UbusClient?>(null) }
     var isConnecting by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf<String?>(null) }
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
+
+    val selectFont: (String) -> Unit = { chosen ->
+        scope.launch {
+            fontError = null
+            if (chosen.equals(SYSTEM_FONT_NAME, ignoreCase = true) || chosen.isBlank()) {
+                fontName = SYSTEM_FONT_NAME
+                fontFamily = FontFamily.Default
+                store.saveFontName(SYSTEM_FONT_NAME)
+            } else {
+                fontLoading = true
+                val res = fetchGoogleFontFamily(ctx, chosen)
+                fontLoading = false
+                res.onSuccess { fam ->
+                    fontName = chosen.trim()
+                    fontFamily = fam
+                    store.saveFontName(fontName)
+                }.onFailure { err ->
+                    fontError = err.message ?: "Failed to load font"
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (fontName != SYSTEM_FONT_NAME && loadCachedFontFamily(ctx, fontName) == null) {
+            fetchGoogleFontFamily(ctx, fontName).onSuccess { fontFamily = it }
+        }
+    }
 
     val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == android.app.Activity.RESULT_OK) unlocked = true
@@ -128,7 +164,7 @@ private fun EasyWRTApp(store: EasyWrtStore) {
         }
     }
 
-    EasyWRTTheme(mode = themeMode) {
+    EasyWRTTheme(mode = themeMode, fontFamily = fontFamily) {
         val c = LocalEasyWRTColors.current
         Surface(modifier = Modifier.fillMaxSize(), color = c.bg) {
             if (appLockEnabled && !unlocked) {
@@ -201,6 +237,10 @@ private fun EasyWRTApp(store: EasyWrtStore) {
                         themeMode = it
                         store.saveThemeMode(it)
                     },
+                    fontName = fontName,
+                    fontLoading = fontLoading,
+                    fontError = fontError,
+                    onSelectFont = selectFont,
                     appLockEnabled = appLockEnabled,
                     onAppLockChange = {
                         appLockEnabled = it
@@ -231,6 +271,10 @@ private fun MainShell(
     client: UbusClient,
     themeMode: ThemeMode,
     onThemeMode: (ThemeMode) -> Unit,
+    fontName: String,
+    fontLoading: Boolean,
+    fontError: String?,
+    onSelectFont: (String) -> Unit,
     appLockEnabled: Boolean,
     onAppLockChange: (Boolean) -> Unit,
     alertsEnabled: Boolean,
@@ -347,83 +391,108 @@ private fun MainShell(
     Scaffold(
         containerColor = c.bg,
         topBar = {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(c.surface)
                     .statusBarsPadding()
-                    .height(52.dp)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (showAirView || activeTool != null) {
-                        TextButton(
-                            onClick = { showAirView = false; activeTool = null },
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text("‹ Back", color = c.blue, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Text(
-                            text = if (showAirView) "AirView" else activeTool?.title.orEmpty(),
-                            color = c.text1,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    } else {
-                        Box {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.clickable { showProfiles = true }
-                            ) {
-                                Icon(UnifiIcons.Router, contentDescription = null, tint = c.blue, modifier = Modifier.size(22.dp))
-                                Text(
-                                    text = snap.board.hostname.ifBlank { config.profileName.ifBlank { "EasyWRT" } } + " ▾",
-                                    color = c.text1,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            DropdownMenu(expanded = showProfiles, onDismissRequest = { showProfiles = false }) {
-                                profiles.forEach { p ->
-                                    DropdownMenuItem(
-                                        text = { Text("${p.profileName} (${p.host})") },
-                                        onClick = { showProfiles = false; onSwitchProfile(p) }
-                                    )
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            ambientColor = c.text1.copy(alpha = 0.07f),
+                            spotColor = c.text1.copy(alpha = 0.12f)
+                        ),
+                    shape = RoundedCornerShape(28.dp),
+                    color = c.surface.copy(alpha = 0.96f),
+                    border = BorderStroke(0.8.dp, c.border),
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (showAirView || activeTool != null) {
+                                TextButton(
+                                    onClick = { showAirView = false; activeTool = null },
+                                    contentPadding = PaddingValues(horizontal = 6.dp)
+                                ) {
+                                    Text("‹ Back", color = c.blue, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("+ Add router…", color = c.blue) },
-                                    onClick = { showProfiles = false; onAddProfile() }
+                                Text(
+                                    text = if (showAirView) "AirView" else activeTool?.title.orEmpty(),
+                                    color = c.text1,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            } else {
+                                Box {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.clickable { showProfiles = true }.padding(start = 4.dp)
+                                    ) {
+                                        Icon(UnifiIcons.Router, contentDescription = null, tint = c.blue, modifier = Modifier.size(21.dp))
+                                        Text(
+                                            text = snap.board.hostname.ifBlank { config.profileName.ifBlank { "EasyWRT" } } + " ▾",
+                                            color = c.text1,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    DropdownMenu(expanded = showProfiles, onDismissRequest = { showProfiles = false }) {
+                                        profiles.forEach { p ->
+                                            DropdownMenuItem(
+                                                text = { Text("${p.profileName} (${p.host})") },
+                                                onClick = { showProfiles = false; onSwitchProfile(p) }
+                                            )
+                                        }
+                                        HorizontalDivider()
+                                        DropdownMenuItem(
+                                            text = { Text("+ Add router…", color = c.blue) },
+                                            onClick = { showProfiles = false; onAddProfile() }
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { scope.launch { snap = client.fetchSnapshot() } }) {
-                        Icon(UnifiIcons.Refresh, contentDescription = "Refresh", tint = c.text2, modifier = Modifier.size(20.dp))
-                    }
-                    IconButton(onClick = {
-                        val next = when (themeMode) {
-                            ThemeMode.LIGHT -> ThemeMode.DARK
-                            ThemeMode.DARK -> ThemeMode.AMOLED
-                            ThemeMode.AMOLED -> ThemeMode.LIGHT
-                            ThemeMode.SYSTEM -> ThemeMode.DARK
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { scope.launch { snap = client.fetchSnapshot() } }) {
+                                Icon(UnifiIcons.Refresh, contentDescription = "Refresh", tint = c.text2, modifier = Modifier.size(19.dp))
+                            }
+                            IconButton(onClick = {
+                                val next = when (themeMode) {
+                                    ThemeMode.LIGHT -> ThemeMode.DARK
+                                    ThemeMode.DARK -> ThemeMode.AMOLED
+                                    ThemeMode.AMOLED -> ThemeMode.LIGHT
+                                    ThemeMode.SYSTEM -> ThemeMode.DARK
+                                }
+                                onThemeMode(next)
+                            }) {
+                                Icon(
+                                    if (c.isDark) UnifiIcons.Sun else UnifiIcons.Moon,
+                                    contentDescription = "Toggle theme",
+                                    tint = c.text2,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            IconButton(onClick = onLogout) {
+                                Icon(UnifiIcons.Logout, contentDescription = "Log out", tint = c.text2, modifier = Modifier.size(19.dp))
+                            }
                         }
-                        onThemeMode(next)
-                    }) {
-                        Icon(
-                            if (c.isDark) UnifiIcons.Sun else UnifiIcons.Moon,
-                            contentDescription = "Toggle theme",
-                            tint = c.text2,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(onClick = onLogout) {
-                        Icon(UnifiIcons.Logout, contentDescription = "Log out", tint = c.text2, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -654,6 +723,10 @@ private fun MainShell(
                             luciListState = luciListState,
                             themeMode = themeMode,
                             onThemeMode = onThemeMode,
+                            fontName = fontName,
+                            fontLoading = fontLoading,
+                            fontError = fontError,
+                            onSelectFont = onSelectFont,
                             onToggleWifi = { section, enabled ->
                                 scope.launch {
                                     client.setWifiEnabled(section, enabled)
