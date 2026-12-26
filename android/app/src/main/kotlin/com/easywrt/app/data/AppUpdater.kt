@@ -11,7 +11,11 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-const val CURRENT_APP_VERSION = "1.2.2"
+const val CURRENT_APP_VERSION = "1.2.9"
+
+fun installedAppVersion(context: Context): String = runCatching {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName?.ifBlank { null }
+}.getOrNull() ?: CURRENT_APP_VERSION
 
 data class AppRelease(
     val tag: String,

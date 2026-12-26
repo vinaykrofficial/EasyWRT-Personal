@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 fun AppUpdaterCard() {
     val c = LocalEasyWRTColors.current
     val ctx = LocalContext.current
+    val installedVersion = remember(ctx) { installedAppVersion(ctx) }
     val scope = rememberCoroutineScope()
 
     var checking by remember { mutableStateOf(false) }
@@ -46,7 +47,7 @@ fun AppUpdaterCard() {
             ) {
                 Column {
                     Text("App Updates", color = c.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Installed: v$CURRENT_APP_VERSION", color = c.text2, fontSize = 12.sp)
+                    Text("Installed: v$installedVersion", color = c.text2, fontSize = 12.sp)
                 }
                 OutlinedButton(
                     enabled = !checking && !downloading,
@@ -62,7 +63,7 @@ fun AppUpdaterCard() {
                             checking = false
                             res.onSuccess {
                                 release = it
-                                statusText = if (it.versionClean == CURRENT_APP_VERSION) {
+                                statusText = if (it.versionClean == installedVersion) {
                                     "You're on the latest version (${it.tag})."
                                 } else {
                                     "Update available: ${it.tag}"
@@ -83,7 +84,7 @@ fun AppUpdaterCard() {
 
             if (!statusText.isNullOrBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StatusDot(if (release?.versionClean != CURRENT_APP_VERSION) c.blue else c.green, 7)
+                    StatusDot(if (release?.versionClean != installedVersion) c.blue else c.green, 7)
                     Text(statusText.orEmpty(), color = c.text1, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }

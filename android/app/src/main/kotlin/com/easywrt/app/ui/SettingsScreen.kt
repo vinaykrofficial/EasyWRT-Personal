@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.DashboardSnapshot
 import com.easywrt.app.data.fmtUptime
+import com.easywrt.app.data.installedAppVersion
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import com.easywrt.app.ui.theme.POPULAR_GOOGLE_FONTS
 import com.easywrt.app.ui.theme.SYSTEM_FONT_NAME
@@ -383,7 +384,7 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "EasyWRT-Personal · v1.2.2",
+                                    text = "EasyWRT-Personal · v${remember(ctx) { installedAppVersion(ctx) }}",
                                     color = c.text2,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
