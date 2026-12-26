@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.DashboardSnapshot
 import com.easywrt.app.data.fmtUptime
 import com.easywrt.app.data.installedAppVersion
+import com.easywrt.app.ui.theme.LocalBarPadding
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import com.easywrt.app.ui.theme.POPULAR_GOOGLE_FONTS
 import com.easywrt.app.ui.theme.SYSTEM_FONT_NAME
@@ -95,7 +96,8 @@ fun SettingsScreen(
     var showReboot by remember { mutableStateOf(false) }
     val q = query.trim().lowercase()
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    val barPad = LocalBarPadding.current
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = barPad.calculateTopPadding())) {
         Spacer(Modifier.height(10.dp))
         SegmentedBar(
             options = listOf("Admin Settings", "Advanced (LuCI)"),
@@ -127,7 +129,7 @@ fun SettingsScreen(
             LazyColumn(
                 state = if (currentTab == 0) adminListState else luciListState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 28.dp),
+                contentPadding = PaddingValues(bottom = barPad.calculateBottomPadding() + 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (currentTab == 0) {

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.easywrt.app.data.*
+import com.easywrt.app.ui.theme.LocalBarPadding
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import kotlinx.coroutines.launch
 import java.io.File
@@ -149,7 +150,10 @@ fun NativeToolScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(
+            top = LocalBarPadding.current.calculateTopPadding() + 12.dp,
+            bottom = LocalBarPadding.current.calculateBottomPadding() + 12.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!statusMsg.isNullOrBlank()) {

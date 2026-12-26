@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.ClientInfo
 import com.easywrt.app.data.fmtBytes
 import com.easywrt.app.data.fmtRate
+import com.easywrt.app.ui.theme.LocalBarPadding
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,7 +60,8 @@ fun ClientsScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+    val barPad = LocalBarPadding.current
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp).padding(top = barPad.calculateTopPadding() + 8.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -92,7 +94,7 @@ fun ClientsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 16.dp)
+            contentPadding = PaddingValues(bottom = barPad.calculateBottomPadding() + 16.dp)
         ) {
             items(filtered, key = { it.mac }) { client ->
                 Surface(

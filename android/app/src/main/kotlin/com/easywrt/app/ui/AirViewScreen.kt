@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.AirViewAp
 import com.easywrt.app.data.DashboardSnapshot
+import com.easywrt.app.ui.theme.LocalBarPadding
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 
 @Composable
@@ -53,7 +54,10 @@ fun AirViewScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(
+            top = LocalBarPadding.current.calculateTopPadding() + 12.dp,
+            bottom = LocalBarPadding.current.calculateBottomPadding() + 12.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

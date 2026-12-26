@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.*
 import com.easywrt.app.ui.*
 import com.easywrt.app.ui.theme.EasyWRTTheme
+import com.easywrt.app.ui.theme.LocalBarPadding
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import com.easywrt.app.ui.theme.SYSTEM_FONT_NAME
 import com.easywrt.app.ui.theme.ThemeMode
@@ -409,8 +410,8 @@ private fun MainShell(
                             spotColor = c.text1.copy(alpha = 0.12f)
                         ),
                     shape = RoundedCornerShape(28.dp),
-                    color = c.surface.copy(alpha = 0.96f),
-                    border = BorderStroke(0.8.dp, c.border),
+                    color = c.surface.copy(alpha = 0.78f),
+                    border = BorderStroke(0.8.dp, c.border.copy(alpha = 0.85f)),
                     tonalElevation = 0.dp
                 ) {
                     Row(
@@ -513,8 +514,8 @@ private fun MainShell(
                         .height(64.dp)
                         .shadow(elevation = 12.dp, shape = RoundedCornerShape(32.dp), ambientColor = c.text1.copy(alpha = 0.08f), spotColor = c.text1.copy(alpha = 0.14f)),
                     shape = RoundedCornerShape(32.dp),
-                    color = c.surface.copy(alpha = 0.96f),
-                    border = BorderStroke(0.8.dp, c.border),
+                    color = c.surface.copy(alpha = 0.78f),
+                    border = BorderStroke(0.8.dp, c.border.copy(alpha = 0.85f)),
                     tonalElevation = 0.dp
                 ) {
                     val haptics = LocalHapticFeedback.current
@@ -616,7 +617,8 @@ private fun MainShell(
             activeTool != null -> "tool:${activeTool!!.name}"
             else -> "tab:${tab.ordinal}"
         }
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        CompositionLocalProvider(LocalBarPadding provides innerPadding) {
+        Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = routeKey,
                 transitionSpec = {
@@ -745,6 +747,7 @@ private fun MainShell(
                     }
                 }
             }
+        }
         }
     }
 }

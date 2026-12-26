@@ -17,6 +17,7 @@ import com.easywrt.app.data.ConntrackFlow
 import com.easywrt.app.data.DashboardSnapshot
 import com.easywrt.app.data.ThroughputPoint
 import com.easywrt.app.data.fmtBytes
+import com.easywrt.app.ui.theme.LocalBarPadding
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 
 @Composable
@@ -34,7 +35,10 @@ fun TrafficScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(
+            top = LocalBarPadding.current.calculateTopPadding() + 12.dp,
+            bottom = LocalBarPadding.current.calculateBottomPadding() + 12.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

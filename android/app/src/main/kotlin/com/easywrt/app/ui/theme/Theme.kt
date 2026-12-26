@@ -1,5 +1,6 @@
 package com.easywrt.app.ui.theme
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -9,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontFamily
 
 enum class ThemeMode(val label: String) {
@@ -36,6 +38,8 @@ data class EasyWRTColors(
     val isDark: Boolean,
     val isAmoled: Boolean
 )
+
+val LocalBarPadding = staticCompositionLocalOf { PaddingValues(0.dp) }
 
 val LocalEasyWRTColors = staticCompositionLocalOf {
     EasyWRTColors(

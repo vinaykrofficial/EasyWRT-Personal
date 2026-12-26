@@ -36,6 +36,7 @@ import com.easywrt.app.data.ThroughputPoint
 import com.easywrt.app.data.fmtBytes
 import com.easywrt.app.data.fmtRate
 import com.easywrt.app.data.fmtUptime
+import com.easywrt.app.ui.theme.LocalBarPadding
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,7 +74,10 @@ fun DashboardScreen(
         if (snap.updatedAtMs == 0L) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                contentPadding = PaddingValues(vertical = 12.dp),
+                contentPadding = PaddingValues(
+            top = LocalBarPadding.current.calculateTopPadding() + 12.dp,
+            bottom = LocalBarPadding.current.calculateBottomPadding() + 12.dp
+        ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item { ShimmerCard(110) }
@@ -86,7 +90,10 @@ fun DashboardScreen(
 
         LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(
+            top = LocalBarPadding.current.calculateTopPadding() + 12.dp,
+            bottom = LocalBarPadding.current.calculateBottomPadding() + 12.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Router & ISP overview card
