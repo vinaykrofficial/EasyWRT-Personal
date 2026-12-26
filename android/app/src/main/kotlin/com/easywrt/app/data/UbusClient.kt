@@ -111,7 +111,8 @@ class UbusClient(private val config: RouterConfig) {
                     return@runCatching null
                 }
                 if (status != 0) return@runCatching null
-                res.optJSONObject(1)
+                // ubus calls like uci set/commit/delete and network reload return [0] with no payload object.
+                res.optJSONObject(1) ?: JSONObject()
             }.getOrNull()
         }
 
