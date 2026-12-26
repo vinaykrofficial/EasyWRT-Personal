@@ -50,6 +50,7 @@
 				"cortex.hw": [ "offload" ],
 				"cortex.health": [ "status" ],
 				"easywrt": [ "dependencies", "health" ],
+				"easywrt.map": [ "data" ],
 				"cortex.wan": [ "certs" ],
 				"luci.ddns": [
 					"get_services_status",

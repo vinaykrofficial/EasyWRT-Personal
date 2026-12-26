@@ -1,0 +1,97 @@
+#!/usr/bin/env ucode
+'use strict';
+
+import { readfile, writefile, stat, open } from 'fs';
+
+const INS_PATHS = [
+	'/tmp/lookout/ins.json',
+	'/etc/lookout/data/ins.json',
+	'/srv/lookout/ins.json',
+	'/opt/lookout/data/ins.json'
+];
+const PROBE_PATHS = [
+	'/tmp/lookout/probe.json',
+	'/etc/lookout/data/probe.json',
+	'/srv/lookout/probe.json'
+];
+const MAPVIEW_FLAG = '/tmp/lookout/mapview';
+
+function parse_json_file(p) {
+	let raw = readfile(p);
+	if (!raw) return null;
+	try {
+		return json(raw);
+	} catch (e) {
+		return null;
+	}
+}
+
+function get_conntrack_top() {
+	let fh = open('/proc/net/nf_conntrack', 'r');
+	if (!fh) return [];
+	let seen = {};
+	let out = [];
+	for (let line = fh.read('line'); length(line); line = fh.read('line')) {
+		let m = match(line, /dst=([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/);
+		if (!m) continue;
+		let ip = m[1];
+		if (match(ip, /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|224\.|239\.|255\.)/)) continue;
+		seen[ip] = (seen[ip] || 0) + 1;
+	}
+	fh.close();
+	for (let ip in seen) {
+		push(out, { d: ip, cc: '--', ms: null, h: 'none', s: seen[ip] });
+	}
+	sort(out, (a, b) => b.s - a.s);
+	return slice(out, 0, 20);
+}
+
+const methods = {
+	data: {
+		args: {},
+		call: function() {
+			// Signal Lookout collector (if installed) to refresh RTT probes while Data Map is open.
+			if (stat('/tmp/lookout')) {
+				try { writefile(MAPVIEW_FLAG, ''); } catch (e) {}
+			}
+			for (let p in INS_PATHS) {
+				let ins = parse_json_file(p);
+				if (ins && type(ins) == 'object') {
+					for (let pp in PROBE_PATHS) {
+						let pq = parse_json_file(pp);
+						if (pq && type(pq) == 'object') {
+							ins.pq = pq;
+							break;
+						}
+					}
+					return ins;
+				}
+			}
+			return {
+				source: 'conntrack',
+				days: {},
+				now: { t: time(), c: {}, o: {}, ca: {}, sr: {}, ai: 0, top: get_conntrack_top() }
+			};
+		}
+	}
+};
+
+function main() {
+	if (ARGV[0] == 'list') {
+		print(sprintf('%J\n', methods));
+		return 0;
+	}
+	if (ARGV[0] == 'call') {
+		let name = ARGV[1];
+		let m = methods[name];
+		if (!m) {
+			print('{"error":"unknown method"}\n');
+			return 1;
+		}
+		print(sprintf('%J\n', m.call()));
+		return 0;
+	}
+	return 1;
+}
+
+return main();

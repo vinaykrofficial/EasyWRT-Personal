@@ -2,7 +2,7 @@
 # Run over SSH on persistent OpenWrt. No firmware or board changes.
 set -eu
 
-version=1.1.0-r38
+version=1.1.0-r39
 if [ "${1:-}" = --version ]; then
     echo "$version"
     exit 0
@@ -98,12 +98,12 @@ install_easywrt() {
         if [ "$pm" = apk ]; then
             old=false
             for release in 1.0.0-r1 1.0.0-r2 1.0.0-r3 1.1.0-r1 1.1.0-r2 1.1.0-r3 1.1.0-r4 1.1.0-r5 \
-                1.1.0-r6 1.1.0-r7 1.1.0-r8 1.1.0-r9 1.1.0-r10 1.1.0-r11 1.1.0-r12 1.1.0-r13 1.1.0-r14 1.1.0-r15 1.1.0-r16 1.1.0-r17 1.1.0-r18 1.1.0-r19 1.1.0-r20 1.1.0-r21 1.1.0-r22 1.1.0-r23 1.1.0-r24 1.1.0-r25 1.1.0-r26 1.1.0-r27 1.1.0-r28 1.1.0-r29 1.1.0-r30 1.1.0-r31 1.1.0-r32 1.1.0-r33 1.1.0-r34 1.1.0-r35 1.1.0-r36 1.1.0-r37; do
+                1.1.0-r6 1.1.0-r7 1.1.0-r8 1.1.0-r9 1.1.0-r10 1.1.0-r11 1.1.0-r12 1.1.0-r13 1.1.0-r14 1.1.0-r15 1.1.0-r16 1.1.0-r17 1.1.0-r18 1.1.0-r19 1.1.0-r20 1.1.0-r21 1.1.0-r22 1.1.0-r23 1.1.0-r24 1.1.0-r25 1.1.0-r26 1.1.0-r27 1.1.0-r28 1.1.0-r29 1.1.0-r30 1.1.0-r31 1.1.0-r32 1.1.0-r33 1.1.0-r34 1.1.0-r35 1.1.0-r36 1.1.0-r37 1.1.0-r38; do
                 if installed "luci-theme-easywrt=$release"; then old=true; fi
             done
         else
             old=false
-            if opkg status luci-theme-easywrt | grep -Eq '^Version: (1\.0\.0-r[123]|1\.1\.0-r([1-9]|[12][0-9]|3[0-7]))$'; then old=true; fi
+            if opkg status luci-theme-easywrt | grep -Eq '^Version: (1\.0\.0-r[123]|1\.1\.0-r([1-9]|[12][0-9]|3[0-8]))$'; then old=true; fi
         fi
         if [ "$old" = false ]; then
             if [ "${EASYWRT_FULL:-0}" = 1 ] && [ -x /usr/libexec/easywrt-services ]; then
@@ -116,11 +116,11 @@ install_easywrt() {
     fi
     if [ "$pm" = apk ]; then
         file=luci-theme-easywrt-$version.apk
-        digest=7f5c7c4852b34edda17fdcc53474118abd0ffecd17687088c7f9f4062df98653
+        digest=59feaff92c086747b54146c0cd91c843c538293258df44e6f50940bdef738055
         remove='apk del'
     else
         file=luci-theme-easywrt_${version}_all.ipk
-        digest=cb13b79d33a0dd655887adffe973333083da3585c7196905aa65132623afbc02
+        digest=6888aa28dfeebf6e46ef9b16b74c2b19dc4dc44ebd5fd26343ceb6a38203f073
         remove='opkg remove'
     fi
     dir=$(mktemp -d /tmp/easywrt.XXXXXX) || fail 'Cannot create temporary directory.'

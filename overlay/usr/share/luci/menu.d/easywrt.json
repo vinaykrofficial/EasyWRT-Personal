@@ -95,6 +95,19 @@
 			]
 		}
 	},
+	"admin/map": {
+		"title": "Data Map",
+		"order": 6.7,
+		"action": {
+			"type": "view",
+			"path": "cortex/map"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-cortex"
+			]
+		}
+	},
 	"admin/status/logs/events": {
 		"title": "Events",
 		"order": 0,
