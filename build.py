@@ -22,6 +22,8 @@ def main():
             data = file.read_bytes()
             if data.startswith((b'\x7fELF', b'\x1bucb')):
                 raise SystemExit(f'Not portable: {name}')
+            if name.startswith(EXEC) or data.startswith(b'#!'):
+                data = data.replace(b'\r\n', b'\n')
             info = tarfile.TarInfo(name)
             info.mode = 0o755 if name.startswith(EXEC) else 0o644
             info.size = len(data)
