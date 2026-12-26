@@ -26,7 +26,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,7 +40,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -444,8 +448,39 @@ private fun MainShell(
                     border = BorderStroke(0.8.dp, c.border),
                     tonalElevation = 0.dp
                 ) {
+                    val haptics = LocalHapticFeedback.current
                     BoxWithConstraints(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp)
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 6.dp, vertical = 6.dp)
+                            .pointerInput(tabs.size) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val w = size.width.toFloat().coerceAtLeast(1f)
+                                    fun pick(x: Float): Int = ((x / w) * tabs.size).toInt().coerceIn(0, tabs.lastIndex)
+                                    var lastIdx = pick(down.position.x)
+                                    down.consume()
+                                    if (showAirView || activeTool != null || tab.ordinal != lastIdx) {
+                                        showAirView = false
+                                        activeTool = null
+                                        tab = tabs[lastIdx]
+                                    }
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed) break
+                                        val idx = pick(change.position.x)
+                                        if (idx != lastIdx) {
+                                            lastIdx = idx
+                                            showAirView = false
+                                            activeTool = null
+                                            tab = tabs[idx]
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        change.consume()
+                                    }
+                                }
+                            }
                     ) {
                         val itemWidth = maxWidth / tabs.size
                         if (activeIdx >= 0) {
@@ -480,15 +515,7 @@ private fun MainShell(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
-                                        .clip(RoundedCornerShape(26.dp))
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) {
-                                            showAirView = false
-                                            activeTool = null
-                                            tab = t
-                                        },
+                                        .clip(RoundedCornerShape(26.dp)),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
