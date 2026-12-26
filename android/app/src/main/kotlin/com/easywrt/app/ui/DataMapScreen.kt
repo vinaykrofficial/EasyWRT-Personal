@@ -108,6 +108,9 @@ fun InteractiveDataGlobe(
     val c = LocalEasyWRTColors.current
     val dots = remember { WorldMapData.landDots }
     val homeLL = remember { WorldMapData.countryCoords[HOME_CC] ?: (79.6f to 22.9f) }
+    val currentLam by rememberUpdatedState(lam)
+    val currentPhi by rememberUpdatedState(phi)
+    val currentOnRotate by rememberUpdatedState(onRotate)
 
     Canvas(
         modifier = modifier.pointerInput(Unit) {
@@ -115,9 +118,9 @@ fun InteractiveDataGlobe(
                 change.consume()
                 val r = minOf(size.width, size.height) / 2f
                 val k = if (r > 0f) (180f / (PI.toFloat() * r)) else 0.5f
-                val nextLam = lam - drag.x * k
-                val nextPhi = (phi + drag.y * k).coerceIn(-60f, 70f)
-                onRotate(nextLam, nextPhi)
+                val nextLam = currentLam - drag.x * k
+                val nextPhi = (currentPhi + drag.y * k).coerceIn(-60f, 70f)
+                currentOnRotate(nextLam, nextPhi)
             }
         }
     ) {
