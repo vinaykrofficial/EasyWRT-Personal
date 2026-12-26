@@ -116,13 +116,13 @@
 
 ## Android Companion App
 
-| Dashboard (RJ45 LEDs + Floating Bar) | Light Mode | Dark Mode | AMOLED Mode |
+| Dashboard | Data Map (3D Globe) | adblock-lean-plus | Topology |
 | :---: | :---: | :---: | :---: |
-| ![Dashboard RJ45](docs/screenshots/android-dashboard-rj45.jpg) | ![Light](docs/screenshots/android-settings-light.jpg) | ![Dark](docs/screenshots/android-settings-dark.jpg) | ![AMOLED](docs/screenshots/android-settings-amoled.jpg) |
+| ![Dashboard](docs/screenshots/app-dashboard.png) | ![Data Map](docs/screenshots/app-datamap.png) | ![adblock-lean-plus](docs/screenshots/app-adblock.png) | ![Topology](docs/screenshots/app-topology.png) |
 
-| Topology | Client Devices | VPN Status | Bandwidth Monitor | Software & Packages |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Topology](docs/screenshots/app-topology.jpg) | ![Clients](docs/screenshots/app-clients.jpg) | ![VPN](docs/screenshots/app-vpn.jpg) | ![Bandwidth](docs/screenshots/app-bandwidth.jpg) | ![Software](docs/screenshots/app-software.jpg) |
+| Client Devices | Settings (AMOLED) | RJ45 Ports & Floating Bar | Light / Dark |
+| :---: | :---: | :---: | :---: |
+| ![Clients](docs/screenshots/app-clients.png) | ![Settings AMOLED](docs/screenshots/app-settings.png) | ![Dashboard RJ45](docs/screenshots/android-dashboard-rj45.jpg) | ![Light Mode](docs/screenshots/android-settings-light.jpg) |
 
 ### Install Android App (Android 8.0+)
 
