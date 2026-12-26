@@ -204,8 +204,8 @@ const Chart = baseclass.extend({
 				: kind === 'up'
 				? 'M12 20V7m0 0-5 5m5-5 5 5M5 4h14'
 				: 'M3 12h4l2.5-6 5 12 2.5-6H21';
-			const svg = el('svg', { viewBox: '0 0 24 24', 'class': `u-sw-ico ${kind} ${cls}`, 'aria-hidden': 'true' });
-			svg.appendChild(el('path', { d: path }));
+			const svg = svgEl('svg', { viewBox: '0 0 24 24', 'class': `u-sw-ico ${kind} ${cls}`, 'aria-hidden': 'true' });
+			svg.appendChild(svgEl('path', { d: path }));
 			return svg;
 		};
 
