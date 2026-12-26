@@ -63,10 +63,11 @@ fun AppUpdaterCard() {
                             checking = false
                             res.onSuccess {
                                 release = it
-                                statusText = if (it.versionClean == installedVersion) {
-                                    "You're on the latest version (${it.tag})."
-                                } else {
-                                    "Update available: ${it.tag}"
+                                val cmp = compareSemver(it.versionClean, installedVersion)
+                                statusText = when {
+                                    cmp > 0 -> "Update available: ${it.tag}"
+                                    cmp == 0 -> "You're on the latest version (${it.tag})."
+                                    else -> "You're ahead of latest release (${it.tag})."
                                 }
                             }.onFailure {
                                 errorText = it.message ?: "Could not check for updates"
@@ -84,7 +85,7 @@ fun AppUpdaterCard() {
 
             if (!statusText.isNullOrBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StatusDot(if (release?.versionClean != installedVersion) c.blue else c.green, 7)
+                    StatusDot(if (release != null && compareSemver(release!!.versionClean, installedVersion) > 0) c.blue else c.green, 7)
                     Text(statusText.orEmpty(), color = c.text1, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }

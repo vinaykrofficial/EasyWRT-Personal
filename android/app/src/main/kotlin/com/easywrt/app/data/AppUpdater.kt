@@ -11,7 +11,18 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-const val CURRENT_APP_VERSION = "1.2.9"
+const val CURRENT_APP_VERSION = "1.2.12"
+
+fun compareSemver(a: String, b: String): Int {
+    val pa = a.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+    val pb = b.substringBefore("-").split(".").map { it.toIntOrNull() ?: 0 }
+    val len = maxOf(pa.size, pb.size)
+    for (i in 0 until len) {
+        val diff = (pa.getOrElse(i) { 0 }) - (pb.getOrElse(i) { 0 })
+        if (diff != 0) return diff
+    }
+    return 0
+}
 
 fun installedAppVersion(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName?.ifBlank { null }
@@ -31,7 +42,7 @@ data class AppRelease(
 }
 
 object AppUpdater {
-    private const val RELEASES_API = "https://api.github.com/repos/vinaykrofficial/EasyWRT-Personal/releases"
+    private const val RELEASES_API = "https://api.github.com/repos/vinaykrofficial/EasyWRT-Personal/releases?per_page=100"
 
     private fun updateFile(context: Context): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -61,29 +72,36 @@ object AppUpdater {
                 if (code !in 200..299) throw IllegalStateException("GitHub API returned HTTP $code")
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val arr = JSONArray(body)
+                val candidates = mutableListOf<AppRelease>()
                 for (i in 0 until arr.length()) {
                     val rel = arr.optJSONObject(i) ?: continue
+                    if (rel.optBoolean("draft", false)) continue
                     val tag = rel.optString("tag_name")
+                    if (!tag.startsWith("android-", ignoreCase = true)) continue
                     val assets = rel.optJSONArray("assets") ?: continue
                     for (j in 0 until assets.length()) {
                         val a = assets.optJSONObject(j) ?: continue
                         val name = a.optString("name")
-                        // Match Android app APK (not OpenWrt luci-theme-easywrt .apk!)
                         val isAndroidApk = name.endsWith(".apk", ignoreCase = true) &&
                             !name.startsWith("luci-theme-easywrt", ignoreCase = true)
-                        if (isAndroidApk || tag.startsWith("android-", ignoreCase = true) && name.endsWith(".apk", ignoreCase = true)) {
-                            return@runCatching AppRelease(
-                                tag = tag,
-                                name = rel.optString("name").ifBlank { tag },
-                                notes = rel.optString("body").ifBlank { "No release notes provided." },
-                                apkName = name,
-                                apkUrl = a.optString("browser_download_url"),
-                                sizeBytes = a.optLong("size", 0L),
-                                publishedAt = rel.optString("published_at").take(10)
+                        if (isAndroidApk) {
+                            candidates.add(
+                                AppRelease(
+                                    tag = tag,
+                                    name = rel.optString("name").ifBlank { tag },
+                                    notes = rel.optString("body").ifBlank { "No release notes provided." },
+                                    apkName = name,
+                                    apkUrl = a.optString("browser_download_url"),
+                                    sizeBytes = a.optLong("size", 0L),
+                                    publishedAt = rel.optString("published_at").take(10)
+                                )
                             )
+                            break
                         }
                     }
                 }
+                val best = candidates.maxWithOrNull { x, y -> compareSemver(x.versionClean, y.versionClean) }
+                if (best != null) return@runCatching best
                 throw IllegalStateException("No Android APK release found on GitHub yet.")
             } finally {
                 conn.disconnect()
