@@ -21,6 +21,7 @@ const RAIL = [
 	[ 'airview', 'radio-tower', _('AirView'), 0 ],
 	[ 'insights', 'chart-column', _('Insights'), 0 ],
 	[ 'traffic', 'chart-line', _('Traffic & SQM'), 0 ],
+	[ 'adblock-lean', 'adblock', _('Adblock-lean-plus'), 0 ],
 	[ 'admins', 'users-round', _('Admins'), 0 ],
 	[ 'settings', 'settings', _('Settings'), 1 ],
 	[ 'status/overview', 'layers', _('Advanced (LuCI)'), 1 ],
@@ -32,6 +33,7 @@ const RAIL = [
    the WiFi settings); Admins is the local administrator account. */
 const RAIL_ALIAS = {
 	airview: [ 'status/channel_analysis', 'settings/wifi' ],
+	'adblock-lean': [ 'services/adblock-lean/overview', 'services/adblock-lean', 'settings/protection' ],
 	admins: [ 'settings/management#password', 'system/admin' ]
 };
 
@@ -416,7 +418,9 @@ return baseclass.extend({
 				const [ key, frag ] = to.split('#');
 
 				href = L.url.apply(L, [ 'admin' ].concat(key.split('/'))) + (frag ? `#${frag}` : '');
-				active = !frag && key.split('/').every((p, i) => path[i + 1] == p);
+				active = !frag && (name == 'adblock-lean' && path[1] == 'services' && path[2] == 'adblock-lean'
+					? true
+					: key.split('/').every((p, i) => path[i + 1] == p));
 			}
 			else if (name == 'status/overview') {
 				if (!groups.length && !node('status/overview'))
