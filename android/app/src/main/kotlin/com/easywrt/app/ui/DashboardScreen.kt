@@ -489,34 +489,63 @@ fun DashboardScreen(
                     Text("Waiting for DNS query activity.", color = c.text3, fontSize = 12.sp)
                 } else {
                     val maxQ = snap.topApps.first().second.coerceAtLeast(1L)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val totalQ = snap.topApps.sumOf { it.second }.coerceAtLeast(1L)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         snap.topApps.forEachIndexed { idx, (name, queries) ->
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(name, color = c.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("%,d queries".format(queries), color = c.text2, fontSize = 11.sp)
-                                }
+                            val (badgeColor, badgeGlyph) = appBrandStyle(name, c.blue)
+                            val sharePct = ((queries * 100.0) / totalQ).toInt()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .background(c.border)
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(badgeColor.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth((queries.toFloat() / maxQ).coerceIn(0f, 1f))
-                                            .clip(RoundedCornerShape(99.dp))
-                                            .background(c.blue)
+                                    Text(
+                                        badgeGlyph,
+                                        color = badgeColor,
+                                        fontSize = if (badgeGlyph.length > 1) 11.sp else 14.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(name, color = c.text1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "%,d · %d%%".format(queries, sharePct),
+                                            color = c.text2,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(99.dp))
+                                            .background(c.border)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth((queries.toFloat() / maxQ).coerceIn(0f, 1f))
+                                                .clip(RoundedCornerShape(99.dp))
+                                                .background(badgeColor)
+                                        )
+                                    }
+                                }
                             }
-                            if (idx < snap.topApps.lastIndex) Spacer(Modifier.height(1.dp))
+                            if (idx < snap.topApps.lastIndex) HorizontalDivider(color = c.border, thickness = 0.5.dp)
                         }
                     }
                 }
@@ -570,6 +599,35 @@ fun DashboardScreen(
             }
         }
     }
+    }
+}
+
+private fun appBrandStyle(name: String, fallback: Color): Pair<Color, String> {
+    val n = name.lowercase()
+    return when {
+        "youtube" in n -> Color(0xFFFF0033) to "▶"
+        "google" in n -> Color(0xFF4285F4) to "G"
+        "microsoft" in n || "windows" in n || "office" in n || "bing" in n -> Color(0xFF00A4EF) to "⊞"
+        "whatsapp" in n -> Color(0xFF25D366) to "W"
+        "instagram" in n -> Color(0xFFE4405F) to "IG"
+        "facebook" in n || "meta" in n -> Color(0xFF0866FF) to "M"
+        "apple" in n || "icloud" in n -> Color(0xFF8E8E93) to "A"
+        "netflix" in n -> Color(0xFFE50914) to "N"
+        "amazon" in n || "aws" in n || "prime" in n -> Color(0xFFFF9900) to "a"
+        "cloudflare" in n -> Color(0xFFF38020) to "CF"
+        "github" in n -> Color(0xFF8B949E) to "GH"
+        "telegram" in n -> Color(0xFF26A5E4) to "T"
+        "discord" in n -> Color(0xFF5865F2) to "D"
+        "spotify" in n -> Color(0xFF1DB954) to "S"
+        "reddit" in n -> Color(0xFFFF4500) to "R"
+        n == "x" || "twitter" in n -> Color(0xFF6B7280) to "𝕏"
+        "steam" in n -> Color(0xFF1B77B2) to "ST"
+        "mozilla" in n || "firefox" in n -> Color(0xFFFF7139) to "M"
+        "jio" in n -> Color(0xFF0A2885) to "J"
+        "fastly" in n -> Color(0xFFFF282D) to "F"
+        "akamai" in n -> Color(0xFF0096D6) to "Ak"
+        "openai" in n || "chatgpt" in n -> Color(0xFF10A37F) to "AI"
+        else -> fallback to name.trim().take(1).uppercase().ifBlank { "•" }
     }
 }
 
