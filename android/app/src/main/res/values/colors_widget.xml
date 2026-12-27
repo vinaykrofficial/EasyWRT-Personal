@@ -8,8 +8,10 @@
     <color name="w_text3">#8C98A9</color>
     <color name="w_accent">#006FFF</color>
     <color name="w_accent_soft">#14006FFF</color>
-    <color name="w_down">#006FFF</color>
-    <color name="w_up">#059669</color>
+    <color name="w_down">#059669</color>
+    <color name="w_down_flash_bg">#1E10B981</color>
+    <color name="w_up">#DC2626</color>
+    <color name="w_up_flash_bg">#1AEF4444</color>
     <color name="w_warn">#D97706</color>
     <color name="w_bar_track">#EDF1F5</color>
     <color name="w_bar_fill">#006FFF</color>
