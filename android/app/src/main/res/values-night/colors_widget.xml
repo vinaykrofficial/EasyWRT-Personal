@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_bg">#FF11161D</color>
+    <color name="w_border">#FF222B36</color>
+    <color name="w_divider">#FF1D2630</color>
+    <color name="w_text1">#FFF8FAFC</color>
+    <color name="w_text2">#FF9AA7B8</color>
+    <color name="w_text3">#FF667385</color>
+    <color name="w_accent">#FF3B93FF</color>
+    <color name="w_accent_soft">#1F3B93FF</color>
+    <color name="w_down">#FF3B93FF</color>
+    <color name="w_up">#FF34D399</color>
+    <color name="w_warn">#FFFBBF24</color>
+    <color name="w_bar_track">#FF1F2833</color>
+    <color name="w_bar_fill">#FF3B93FF</color>
+</resources>
