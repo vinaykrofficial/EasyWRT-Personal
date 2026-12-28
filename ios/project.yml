@@ -9,8 +9,8 @@ settings:
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
-    CODE_SIGNING_ALLOWED: "NO"
-    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_ALLOWED: "NO"
+    CODE_SIGN_REQUIRED: "NO"
 targets:
   EasyWRT:
     type: application
@@ -19,6 +19,7 @@ targets:
       - path: EasyWRT
     settings:
       base:
+        PRODUCT_NAME: EasyWRT
         PRODUCT_BUNDLE_IDENTIFIER: com.easywrt.app
         INFOPLIST_FILE: EasyWRT/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
@@ -33,6 +34,7 @@ targets:
       - path: EasyWRTWidget
     settings:
       base:
+        PRODUCT_NAME: EasyWRTWidget
         PRODUCT_BUNDLE_IDENTIFIER: com.easywrt.app.widget
         INFOPLIST_FILE: EasyWRTWidget/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"
