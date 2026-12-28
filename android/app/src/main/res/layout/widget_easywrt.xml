@@ -10,38 +10,89 @@
         android:layout_height="wrap_content"
         android:adjustViewBounds="true"
         android:contentDescription="EasyWRT Live Widget"
-        android:scaleType="fitCenter" />
+        android:scaleType="fitXY" />
 
-    <!-- Transparent hotspot: Settings gear button (left of refresh) -->
-    <TextView
-        android:id="@+id/w_settings"
-        android:layout_width="36dp"
-        android:layout_height="44dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="44dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Widget settings" />
+    <!-- Proportional tap overlay matching WidgetRenderer logical 360 x 244 dp grid -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="244">
 
-    <!-- Transparent hotspot: Refresh button (top-right) -->
-    <TextView
-        android:id="@+id/w_refresh"
-        android:layout_width="38dp"
-        android:layout_height="44dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="6dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Refresh widget" />
+        <!-- Row 1: Header (0..50dp) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="50"
+            android:orientation="horizontal"
+            android:weightSum="360">
 
-    <!-- Transparent hotspot: Adblock Pause/Resume pill (mid-right) -->
-    <TextView
-        android:id="@+id/w_ab_toggle"
-        android:layout_width="72dp"
-        android:layout_height="34dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="110dp"
-        android:layout_marginEnd="10dp"
-        android:background="@android:color/transparent"
-        android:contentDescription="Pause or resume adblock" />
+            <TextView
+                android:id="@+id/w_tap_header"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="282"
+                android:background="@android:color/transparent"
+                android:contentDescription="Open EasyWRT" />
+
+            <TextView
+                android:id="@+id/w_settings"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="36"
+                android:background="@android:color/transparent"
+                android:contentDescription="Widget settings" />
+
+            <TextView
+                android:id="@+id/w_refresh"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="42"
+                android:background="@android:color/transparent"
+                android:contentDescription="Refresh widget" />
+        </LinearLayout>
+
+        <!-- Row 2: Speeds (50..112dp) -->
+        <TextView
+            android:id="@+id/w_tap_speeds"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="62"
+            android:background="@android:color/transparent"
+            android:contentDescription="Open EasyWRT" />
+
+        <!-- Row 3: Adblock (112..168dp) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="56"
+            android:orientation="horizontal"
+            android:weightSum="360">
+
+            <TextView
+                android:id="@+id/w_tap_adblock"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="270"
+                android:background="@android:color/transparent"
+                android:contentDescription="Open EasyWRT" />
+
+            <TextView
+                android:id="@+id/w_ab_toggle"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="90"
+                android:background="@android:color/transparent"
+                android:contentDescription="Pause or resume adblock" />
+        </LinearLayout>
+
+        <!-- Row 4: Data + Metrics (168..244dp) -->
+        <TextView
+            android:id="@+id/w_tap_bottom"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="76"
+            android:background="@android:color/transparent"
+            android:contentDescription="Open EasyWRT" />
+    </LinearLayout>
 </FrameLayout>

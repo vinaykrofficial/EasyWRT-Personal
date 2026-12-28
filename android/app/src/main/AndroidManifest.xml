@@ -39,6 +39,9 @@
             android:name=".widget.WidgetConfigActivity"
             android:exported="true"
             android:label="Widget Settings"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.easywrt.app.widgetcfg"
+            android:excludeFromRecents="true"
             android:theme="@style/Theme.EasyWRT">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
