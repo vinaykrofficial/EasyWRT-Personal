@@ -1,7 +1,9 @@
 package com.easywrt.app.widget
 
+import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -55,8 +57,19 @@ object WidgetRenderer {
         "dark" -> true
         "light" -> false
         else -> {
-            val mask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            mask == Configuration.UI_MODE_NIGHT_YES
+            val uim = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+            when (uim?.nightMode) {
+                UiModeManager.MODE_NIGHT_YES -> true
+                UiModeManager.MODE_NIGHT_NO -> false
+                else -> {
+                    val sysMask = Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+                    if (sysMask != Configuration.UI_MODE_NIGHT_UNDEFINED) {
+                        sysMask == Configuration.UI_MODE_NIGHT_YES
+                    } else {
+                        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                    }
+                }
+            }
         }
     }
 

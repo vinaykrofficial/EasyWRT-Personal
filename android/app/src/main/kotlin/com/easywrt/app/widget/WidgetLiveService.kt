@@ -47,12 +47,22 @@ class WidgetLiveService : Service() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_CONFIGURATION_CHANGED)
         }
         screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_ON -> startPolling()
                     Intent.ACTION_SCREEN_OFF -> stopPolling()
+                    Intent.ACTION_CONFIGURATION_CHANGED -> {
+                        val mgr = AppWidgetManager.getInstance(this@WidgetLiveService)
+                        val ids = mgr.getAppWidgetIds(
+                            ComponentName(this@WidgetLiveService, EasyWrtWidgetProvider::class.java)
+                        )
+                        if (ids.isNotEmpty()) {
+                            EasyWrtWidgetProvider.renderWidgets(this@WidgetLiveService, mgr, ids)
+                        }
+                    }
                 }
             }
         }
