@@ -111,6 +111,9 @@ private fun EasyWRTApp(store: EasyWrtStore) {
     var client by remember { mutableStateOf<UbusClient?>(null) }
     var isConnecting by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf<String?>(null) }
+    var showOnboarding by remember {
+        mutableStateOf(!store.hasSeenOnboarding() && config.password.isBlank())
+    }
 
     val selectFont: (String) -> Unit = { chosen ->
         scope.launch {
@@ -192,28 +195,49 @@ private fun EasyWRTApp(store: EasyWrtStore) {
             }
             val activeClient = client
             if (activeClient == null) {
-                LoginScreen(
-                    initial = config,
-                    isConnecting = isConnecting,
-                    error = loginError,
-                    onConnect = { next ->
-                        scope.launch {
-                            isConnecting = true
-                            loginError = null
-                            val u = UbusClient(next)
-                            val res = u.login()
-                            isConnecting = false
-                            res.onSuccess {
-                                config = next
-                                store.saveConfig(next)
-                                profiles = store.loadProfiles()
-                                client = u
-                            }.onFailure {
-                                loginError = it.message ?: "Connection failed"
+                if (showOnboarding) {
+                    OnboardingScreen(
+                        onFinish = {
+                            store.setOnboardingSeen(true)
+                            showOnboarding = false
+                        }
+                    )
+                } else {
+                    LoginScreen(
+                        initial = config,
+                        savedProfiles = profiles,
+                        isConnecting = isConnecting,
+                        error = loginError,
+                        onShowIntro = { showOnboarding = true },
+                        onToggleTheme = {
+                            val next = when (themeMode) {
+                                ThemeMode.LIGHT -> ThemeMode.DARK
+                                ThemeMode.DARK -> ThemeMode.AMOLED
+                                ThemeMode.AMOLED -> ThemeMode.LIGHT
+                                ThemeMode.SYSTEM -> ThemeMode.DARK
+                            }
+                            themeMode = next
+                            store.saveThemeMode(next)
+                        },
+                        onConnect = { next ->
+                            scope.launch {
+                                isConnecting = true
+                                loginError = null
+                                val u = UbusClient(next)
+                                val res = u.login()
+                                isConnecting = false
+                                res.onSuccess {
+                                    config = next
+                                    store.saveConfig(next)
+                                    profiles = store.loadProfiles()
+                                    client = u
+                                }.onFailure {
+                                    loginError = it.message ?: "Connection failed"
+                                }
                             }
                         }
-                    }
-                )
+                    )
+                }
             } else {
                 MainShell(
                     config = config,

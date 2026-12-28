@@ -122,6 +122,9 @@ class EasyWrtStore(context: Context) {
     fun isAlertsEnabled(): Boolean = prefs.getBoolean("alerts_enabled", false)
     fun setAlertsEnabled(enabled: Boolean) { prefs.edit().putBoolean("alerts_enabled", enabled).apply() }
 
+    fun hasSeenOnboarding(): Boolean = prefs.getBoolean("onboarding_seen", false)
+    fun setOnboardingSeen(seen: Boolean = true) { prefs.edit().putBoolean("onboarding_seen", seen).apply() }
+
     fun loadSpeedHistory(): List<SpeedTestResult> {
         val raw = prefs.getString("speed_history", null) ?: return emptyList()
         return runCatching {
