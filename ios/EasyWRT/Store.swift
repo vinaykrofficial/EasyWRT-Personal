@@ -39,6 +39,13 @@ final class EasyWrtStore {
         defaults.set(normalized.id, forKey: "active_profile")
     }
 
+    func deleteProfile(id: String) {
+        let next = loadProfiles().filter { $0.id != id }
+        if let encoded = try? JSONEncoder().encode(next) {
+            defaults.set(encoded, forKey: "profiles_json")
+        }
+    }
+
     func clearPassword() {
         var cfg = loadConfig()
         cfg.password = ""
@@ -59,6 +66,20 @@ final class EasyWrtStore {
 
     func setOnboardingSeen(_ seen: Bool = true) {
         defaults.set(seen, forKey: "onboarding_seen")
+    }
+
+    func loadWidgetTheme() -> String {
+        shared.string(forKey: "w_theme") ?? "auto"
+    }
+
+    func loadWidgetTransparency() -> Double {
+        shared.double(forKey: "w_transparency")
+    }
+
+    func saveWidgetStyle(theme: String, transparency: Double) {
+        shared.set(theme, forKey: "w_theme")
+        shared.set(max(0, min(0.85, transparency)), forKey: "w_transparency")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func pushWidgetSnapshot(_ snap: DashboardSnapshot) {

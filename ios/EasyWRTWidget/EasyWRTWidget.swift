@@ -22,6 +22,8 @@ struct EasyWRTEntry: TimelineEntry {
     let load: String
     let wanIp: String
     let isp: String
+    let themePref: String
+    let transparency: Double
 }
 
 struct EasyWRTProvider: TimelineProvider {
@@ -38,7 +40,8 @@ struct EasyWRTProvider: TimelineProvider {
             down: "14.5 Mbps", up: "3.3 Mbps", abActive: true, abPct: 63,
             abDetail: "46K / 73K queries", dataSplit: "↓ 18.9 GB · ↑ 6.8 GB",
             dataTotal: "25.7 GB", clients: "12 online", clientsSub: "8 WiFi · 4 LAN",
-            ram: "54%", load: "L 0.24", wanIp: "10.17.155.125", isp: "PPPOE"
+            ram: "54%", load: "L 0.24", wanIp: "10.17.155.125", isp: "PPPOE",
+            themePref: "auto", transparency: 0
         )
     }
 
@@ -62,7 +65,9 @@ struct EasyWRTProvider: TimelineProvider {
             ram: d.string(forKey: "w_ram") ?? "—",
             load: d.string(forKey: "w_load") ?? "",
             wanIp: d.string(forKey: "w_wan_ip") ?? "—",
-            isp: d.string(forKey: "w_isp") ?? ""
+            isp: d.string(forKey: "w_isp") ?? "",
+            themePref: d.string(forKey: "w_theme") ?? "auto",
+            transparency: d.double(forKey: "w_transparency")
         )
     }
 }
@@ -72,12 +77,21 @@ struct EasyWRTWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: EasyWRTEntry
 
-    private var isDark: Bool { scheme == .dark }
-    private var bg: Color { isDark ? Color(red: 0.07, green: 0.09, blue: 0.11) : .white }
+    private var isDark: Bool {
+        switch entry.themePref {
+        case "dark": return true
+        case "light": return false
+        default: return scheme == .dark
+        }
+    }
+    private var opacity: Double { max(0.15, 1.0 - entry.transparency) }
+    private var bg: Color {
+        (isDark ? Color(red: 0.07, green: 0.09, blue: 0.11) : .white).opacity(opacity)
+    }
     private var text1: Color { isDark ? .white : Color(red: 0.04, green: 0.07, blue: 0.13) }
-    private var text2: Color { isDark ? Color(white: 0.72) : Color(white: 0.35) }
-    private var blue: Color { isDark ? Color(red: 0.23, green: 0.58, blue: 1.0) : Color(red: 0.0, green: 0.44, blue: 1.0) }
-    private var green: Color { isDark ? Color(red: 0.20, green: 0.83, blue: 0.60) : Color(red: 0.02, green: 0.59, blue: 0.41) }
+    private var text2: Color { isDark ? Color(white: 0.78) : Color(white: 0.28) }
+    private var blue: Color { isDark ? Color(red: 0.35, green: 0.66, blue: 1.0) : Color(red: 0.0, green: 0.37, blue: 0.86) }
+    private var green: Color { isDark ? Color(red: 0.20, green: 0.83, blue: 0.60) : Color(red: 0.02, green: 0.50, blue: 0.35) }
     private var red: Color { isDark ? Color(red: 0.97, green: 0.44, blue: 0.44) : Color(red: 0.86, green: 0.15, blue: 0.15) }
 
     var body: some View {
@@ -94,7 +108,7 @@ struct EasyWRTWidgetView: View {
                 if entry.isRemote {
                     Text("TS").font(.system(size: 9, weight: .bold)).foregroundColor(blue)
                         .padding(.horizontal, 4).padding(.vertical, 1)
-                        .background(blue.opacity(0.14)).cornerRadius(4)
+                        .background(blue.opacity(0.16)).cornerRadius(4)
                 }
                 Spacer()
             }

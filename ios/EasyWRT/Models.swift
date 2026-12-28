@@ -28,6 +28,8 @@ struct BoardInfo: Equatable {
     var uptimeSec: Int64 = 0
     var memTotal: Int64 = 0
     var memFree: Int64 = 0
+    var rootTotal: Int64 = 0
+    var rootFree: Int64 = 0
     var load1m: Double = 0
 }
 
@@ -41,6 +43,16 @@ struct WanInfo: Equatable {
     var uptimeSec: Int64 = 0
     var ispName: String = ""
     var pingMs: Double = 0
+}
+
+struct NetInterfaceInfo: Identifiable, Equatable {
+    var id: String { name }
+    var name: String
+    var device: String
+    var proto: String
+    var ipv4: String
+    var up: Bool
+    var uptimeSec: Int64
 }
 
 struct WifiIface: Identifiable, Equatable {
@@ -74,6 +86,7 @@ struct ClientInfo: Identifiable, Equatable {
     var mac: String = ""
     var online: Bool = true
     var wireless: Bool = false
+    var ssid: String = ""
     var signalDbm: Int = 0
     var downBps: Double = 0
     var upBps: Double = 0
@@ -82,10 +95,19 @@ struct ClientInfo: Identifiable, Equatable {
 struct AdblockInfo: Equatable {
     var installed: Bool = false
     var running: Bool = false
+    var version: String = ""
     var totalQueries: Int64 = 0
     var blockedQueries: Int64 = 0
     var blockedPct: Int = 0
     var blocklistEntries: Int64 = 0
+    var lists: [AdblockListItem] = []
+}
+
+struct AdblockListItem: Identifiable, Equatable {
+    var id: String { name }
+    var name: String
+    var entries: Int64
+    var ok: Bool
 }
 
 struct SqmInfo: Equatable {
@@ -93,6 +115,7 @@ struct SqmInfo: Equatable {
     var enabled: Bool = false
     var downloadKbps: Int = 0
     var uploadKbps: Int = 0
+    var iface: String = "wan"
 }
 
 struct TopAppItem: Identifiable, Equatable {
@@ -100,6 +123,37 @@ struct TopAppItem: Identifiable, Equatable {
     var name: String
     var count: Int64
     var sharePct: Int
+}
+
+struct AirViewAp: Identifiable, Equatable {
+    var id: String { "\(bssid)-\(channel)" }
+    var ssid: String
+    var bssid: String
+    var channel: Int
+    var signalDbm: Int
+    var encryption: String
+}
+
+struct ConntrackFlow: Identifiable, Equatable {
+    var id: String { "\(proto)-\(src)-\(dst)-\(dstPort)" }
+    var proto: String
+    var src: String
+    var dst: String
+    var dstPort: Int
+    var bytes: Int64
+}
+
+struct MwanMember: Identifiable, Equatable {
+    var id: String { name }
+    var name: String
+    var online: Bool
+    var tracking: String
+}
+
+struct PackageItem: Identifiable, Equatable {
+    var id: String { name }
+    var name: String
+    var version: String
 }
 
 struct DataMapCountry: Identifiable, Equatable {
@@ -127,6 +181,7 @@ struct DashboardSnapshot: Equatable {
     var updatedAt: Date? = nil
     var board = BoardInfo()
     var wan = WanInfo()
+    var interfaces: [NetInterfaceInfo] = []
     var wifiIfaces: [WifiIface] = []
     var ports: [PortInfo] = []
     var clients: [ClientInfo] = []
@@ -152,6 +207,28 @@ struct ThroughputPoint: Identifiable {
     let time: Date
     let downBps: Double
     let upBps: Double
+}
+
+enum NativeTool: String, Identifiable, CaseIterable {
+    case wifi, airview, interfaces, mwan, sqm, adblock, vpn, dhcp, firewall, packages, logs, systemAdmin, dataMap
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .wifi: return "WiFi & SSIDs"
+        case .airview: return "AirView Scan"
+        case .interfaces: return "Interfaces"
+        case .mwan: return "MultiWAN (mwan3)"
+        case .sqm: return "SQM / QoS"
+        case .adblock: return "Adblock-lean-plus"
+        case .vpn: return "VPN Status"
+        case .dhcp: return "DHCP & Leases"
+        case .firewall: return "Firewall"
+        case .packages: return "Software & Packages"
+        case .logs: return "System Logs"
+        case .systemAdmin: return "System Admin"
+        case .dataMap: return "Data Map"
+        }
+    }
 }
 
 enum ThemeMode: String, CaseIterable, Identifiable {

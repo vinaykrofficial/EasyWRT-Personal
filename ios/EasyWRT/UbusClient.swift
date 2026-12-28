@@ -39,9 +39,7 @@ actor UbusClient {
     }
 
     private func post(_ body: [String: Any], host: String, timeout: TimeInterval = 8) async throws -> [String: Any] {
-        guard let url = config.url(for: host) else {
-            throw URLError(.badURL)
-        }
+        guard let url = config.url(for: host) else { throw URLError(.badURL) }
         var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -70,8 +68,7 @@ actor UbusClient {
                 "method": "call",
                 "params": [
                     "00000000000000000000000000000000",
-                    "session",
-                    "login",
+                    "session", "login",
                     ["username": config.username, "password": config.password]
                 ]
             ]
@@ -92,15 +89,13 @@ actor UbusClient {
                 return sid
             } catch {
                 lastError = error
-                if (error as NSError).localizedDescription == "Invalid username or password" {
-                    throw error
-                }
+                if (error as NSError).localizedDescription == "Invalid username or password" { throw error }
             }
         }
         throw lastError
     }
 
-    func call(_ obj: String, _ method: String, _ args: [String: Any] = [:]) async -> [String: Any]? {
+    func call(_ obj: String, _ method: String, _ args: [String: Any] = [:], timeout: TimeInterval = 8) async -> [String: Any]? {
         let sid: String
         if let existing = sessionId {
             sid = existing
@@ -110,17 +105,22 @@ actor UbusClient {
             return nil
         }
         let body: [String: Any] = [
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "call",
+            "jsonrpc": "2.0", "id": 1, "method": "call",
             "params": [sid, obj, method, args]
         ]
-        guard let resp = try? await post(body, host: activeHost),
+        guard let resp = try? await post(body, host: activeHost, timeout: timeout),
               let result = resp["result"] as? [Any],
               (result.first as? Int) == 0 else {
             return nil
         }
         return (result.dropFirst().first as? [String: Any]) ?? [:]
+    }
+
+    func execCommand(_ command: String, _ params: [String] = []) async -> String {
+        guard let res = await call("file", "exec", ["command": command, "params": params], timeout: 15) else {
+            return ""
+        }
+        return (res["stdout"] as? String) ?? ""
     }
 
     func fetchSnapshot() async -> DashboardSnapshot {
@@ -135,6 +135,7 @@ actor UbusClient {
         async let abObj = call("luci.adblock-lean", "status")
         async let abStats = call("luci.adblock-lean", "get_stats")
         async let actObj = call("easywrt.activity", "snapshot")
+        async let sqmObj = call("uci", "get", ["config": "sqm"])
 
         var snap = DashboardSnapshot(updatedAt: Date(), isRemote: isRemote)
 
@@ -151,11 +152,27 @@ actor UbusClient {
                 snap.board.memFree = (mem["available"] as? NSNumber)?.int64Value
                     ?? (mem["free"] as? NSNumber)?.int64Value ?? 0
             }
+            if let root = i["root"] as? [String: Any] {
+                snap.board.rootTotal = (root["total"] as? NSNumber)?.int64Value ?? 0
+                snap.board.rootFree = (root["free"] as? NSNumber)?.int64Value ?? 0
+            }
             if let load = i["load"] as? [NSNumber], let l1 = load.first {
                 snap.board.load1m = l1.doubleValue / 65536.0
             }
         }
         if let dump = await ifaceObj, let list = dump["interface"] as? [[String: Any]] {
+            snap.interfaces = list.map { it in
+                let addrs = it["ipv4-address"] as? [[String: Any]]
+                let ip = (addrs?.first?["address"] as? String) ?? ""
+                return NetInterfaceInfo(
+                    name: (it["interface"] as? String) ?? "",
+                    device: (it["l3_device"] as? String) ?? (it["device"] as? String) ?? "",
+                    proto: (it["proto"] as? String) ?? "",
+                    ipv4: ip,
+                    up: (it["up"] as? Bool) ?? false,
+                    uptimeSec: (it["uptime"] as? NSNumber)?.int64Value ?? 0
+                )
+            }
             if let wan = list.first(where: { ($0["interface"] as? String)?.hasPrefix("wan") == true }) {
                 snap.wan.iface = (wan["interface"] as? String) ?? "wan"
                 snap.wan.device = (wan["device"] as? String) ?? (wan["l3_device"] as? String) ?? "wan"
@@ -204,7 +221,8 @@ actor UbusClient {
             prevWan = (now, wanPort.rxBytes, wanPort.txBytes)
         }
 
-        // WiFi interfaces
+        // WiFi interfaces + wireless client signal map
+        var wifiClients: [String: (ssid: String, signal: Int)] = [:]
         if let w = await wifiObj {
             var ifaces: [WifiIface] = []
             for (radio, raw) in w {
@@ -215,23 +233,38 @@ actor UbusClient {
                 let ch = Int((rCfg["channel"] as? String) ?? "") ?? 0
                 for item in list {
                     let cfg = item["config"] as? [String: Any] ?? [:]
+                    let ifname = (item["ifname"] as? String) ?? ""
+                    let ssid = (cfg["ssid"] as? String) ?? ""
+                    var count = 0
+                    if !ifname.isEmpty,
+                       let assoc = await call("iwinfo", "assoclist", ["device": ifname]),
+                       let results = assoc["results"] as? [[String: Any]] {
+                        count = results.count
+                        for r in results {
+                            if let mac = (r["mac"] as? String)?.uppercased() {
+                                let sig = (r["signal"] as? NSNumber)?.intValue ?? 0
+                                wifiClients[mac] = (ssid, sig)
+                            }
+                        }
+                    }
                     ifaces.append(WifiIface(
                         section: (item["section"] as? String) ?? "",
                         radio: radio,
-                        ifname: (item["ifname"] as? String) ?? "",
-                        ssid: (cfg["ssid"] as? String) ?? "",
+                        ifname: ifname,
+                        ssid: ssid,
                         band: band,
                         channel: ch,
                         up: (rObj["up"] as? Bool) ?? false,
                         disabled: (cfg["disabled"] as? Bool) ?? false,
-                        encryption: (cfg["encryption"] as? String) ?? ""
+                        encryption: (cfg["encryption"] as? String) ?? "",
+                        clientsCount: count
                     ))
                 }
             }
             snap.wifiIfaces = ifaces.sorted { $0.ssid < $1.ssid }
         }
 
-        // Clients from host hints
+        // Clients
         if let hints = await hintsObj {
             snap.clients = hints.compactMap { mac, raw in
                 guard let obj = raw as? [String: Any] else { return nil }
@@ -239,7 +272,11 @@ actor UbusClient {
                 let ip = ips.first ?? ""
                 if ip.isEmpty { return nil }
                 let name = (obj["name"] as? String) ?? ip
-                return ClientInfo(name: name, ip: ip, mac: mac, online: true)
+                let wc = wifiClients[mac.uppercased()]
+                return ClientInfo(
+                    name: name, ip: ip, mac: mac.uppercased(), online: true,
+                    wireless: wc != nil, ssid: wc?.ssid ?? "", signalDbm: wc?.signal ?? 0
+                )
             }.sorted { $0.name.lowercased() < $1.name.lowercased() }
         }
 
@@ -247,7 +284,17 @@ actor UbusClient {
         if let ab = await abObj {
             snap.adblock.installed = (ab["installed"] as? Bool) ?? false
             snap.adblock.running = (ab["running"] as? Bool) ?? false
+            snap.adblock.version = (ab["version"] as? String) ?? ""
             snap.adblock.blocklistEntries = (ab["entries"] as? NSNumber)?.int64Value ?? 0
+            if let lists = ab["lists"] as? [[String: Any]] {
+                snap.adblock.lists = lists.map {
+                    AdblockListItem(
+                        name: ($0["name"] as? String) ?? "List",
+                        entries: ($0["entries"] as? NSNumber)?.int64Value ?? 0,
+                        ok: ($0["ok"] as? Bool) ?? true
+                    )
+                }
+            }
         }
         if let st = await abStats, let hours = st["hours"] as? [[NSNumber]] {
             let total = hours.reduce(Int64(0)) { $0 + ($1.count > 1 ? $1[1].int64Value : 0) }
@@ -257,10 +304,20 @@ actor UbusClient {
             snap.adblock.blockedPct = total > 0 ? Int(blocked * 100 / total) : 0
         }
 
+        // SQM
+        if let sq = await sqmObj, let vals = sq["values"] as? [String: Any],
+           let queue = vals["eth1"] as? [String: Any] ?? vals.values.compactMap({ $0 as? [String: Any] }).first(where: { ($0[".type"] as? String) == "queue" }) {
+            snap.sqm.installed = true
+            snap.sqm.enabled = (queue["enabled"] as? String) == "1"
+            snap.sqm.downloadKbps = Int((queue["download"] as? String) ?? "") ?? 0
+            snap.sqm.uploadKbps = Int((queue["upload"] as? String) ?? "") ?? 0
+            snap.sqm.iface = (queue["interface"] as? String) ?? "wan"
+        }
+
         // Top Apps
         if let act = await actObj, let apps = act["apps"] as? [[String: Any]] {
             snap.topApps = apps.prefix(8).compactMap { a in
-                guard let name = a["name"] as? String ?? a["n"] as? String else { return nil }
+                guard let name = (a["name"] as? String) ?? (a["n"] as? String) else { return nil }
                 let cnt = (a["count"] as? NSNumber)?.int64Value ?? (a["c"] as? NSNumber)?.int64Value ?? 0
                 let pct = (a["pct"] as? NSNumber)?.intValue ?? 0
                 return TopAppItem(name: name, count: cnt, sharePct: pct)
@@ -272,9 +329,7 @@ actor UbusClient {
 
     func fetchDataMap() async -> DataMapSnapshot {
         guard let obj = await call("easywrt.map", "data"),
-              let now = obj["now"] as? [String: Any] else {
-            return DataMapSnapshot()
-        }
+              let now = obj["now"] as? [String: Any] else { return DataMapSnapshot() }
         var res = DataMapSnapshot()
         if let cMap = now["c"] as? [String: NSNumber] {
             let total = cMap.values.reduce(0.0) { $0 + $1.doubleValue }
@@ -300,6 +355,126 @@ actor UbusClient {
         return res
     }
 
+    func scanWifi(device: String) async -> [AirViewAp] {
+        guard let obj = await call("iwinfo", "scan", ["device": device], timeout: 15),
+              let results = obj["results"] as? [[String: Any]] else { return [] }
+        return results.map { r in
+            let enc = (r["encryption"] as? [String: Any])?["enabled"] as? Bool == true ? "WPA/Secured" : "Open"
+            return AirViewAp(
+                ssid: ((r["ssid"] as? String) ?? "").isEmpty ? "<Hidden>" : (r["ssid"] as? String ?? ""),
+                bssid: (r["bssid"] as? String) ?? "",
+                channel: (r["channel"] as? NSNumber)?.intValue ?? 0,
+                signalDbm: (r["signal"] as? NSNumber)?.intValue ?? -100,
+                encryption: enc
+            )
+        }.sorted { $0.signalDbm > $1.signalDbm }
+    }
+
+    func applyWifiChannel(radio: String, channel: Int) async {
+        _ = await call("uci", "set", ["config": "wireless", "section": radio, "values": ["channel": "\(channel)"]])
+        _ = await call("uci", "commit", ["config": "wireless"])
+        _ = await call("network", "reload")
+    }
+
+    func fetchConntrack() async -> [ConntrackFlow] {
+        let out = await execCommand("cat", ["/proc/net/nf_conntrack"])
+        guard !out.isEmpty else { return [] }
+        var flows: [ConntrackFlow] = []
+        for line in out.split(separator: "\n").prefix(60) {
+            let s = String(line)
+            let proto = s.contains("tcp") ? "TCP" : (s.contains("udp") ? "UDP" : "IP")
+            func extract(_ key: String) -> String {
+                guard let r = s.range(of: "\(key)=") else { return "" }
+                return String(s[r.upperBound...].prefix { $0 != " " })
+            }
+            let src = extract("src")
+            let dst = extract("dst")
+            let dport = Int(extract("dport")) ?? 0
+            let bytes = Int64(extract("bytes")) ?? 0
+            if !src.isEmpty && !dst.isEmpty {
+                flows.append(ConntrackFlow(proto: proto, src: src, dst: dst, dstPort: dport, bytes: bytes))
+            }
+        }
+        return flows.sorted { $0.bytes > $1.bytes }
+    }
+
+    func fetchMwanStatus() async -> [MwanMember] {
+        let out = await execCommand("mwan3", ["interfaces"])
+        return out.split(separator: "\n").compactMap { raw in
+            let s = raw.trimmingCharacters(in: .whitespaces)
+            guard s.hasPrefix("interface ") else { return nil }
+            let parts = s.split(separator: " ")
+            let name = parts.count > 1 ? String(parts[1]) : ""
+            let online = s.lowercased().contains("online")
+            return MwanMember(name: name, online: online, tracking: s)
+        }
+    }
+
+    func fetchVpnText() async -> (wireguard: String, tailscale: String) {
+        let wg = await execCommand("wg", ["show"])
+        let ts = await execCommand("tailscale", ["status"])
+        return (wg.trimmingCharacters(in: .whitespacesAndNewlines),
+                ts.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    func fetchPackages(installed: Bool) async -> [PackageItem] {
+        let cmd = installed ? "list-installed" : "list-available"
+        let out = await execCommand("/usr/libexec/package-manager-call", [cmd])
+        return out.split(separator: "\n").prefix(120).compactMap { line in
+            let parts = line.split(separator: " - ", maxSplits: 1)
+            let name = parts.first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+            let ver = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : ""
+            return name.isEmpty ? nil : PackageItem(name: name, version: ver)
+        }
+    }
+
+    func fetchLogs() async -> String {
+        await execCommand("logread", ["-l", "80"])
+    }
+
+    func wakeOnLan(mac: String) async {
+        _ = await execCommand("etherwake", [mac])
+    }
+
+    func disconnectWifiClient(mac: String, ifnames: [String]) async {
+        for ifn in ifnames {
+            _ = await call("hostapd.\(ifn)", "del_client", ["addr": mac, "reason": 5, "deauth": true, "ban_time": 10000])
+        }
+    }
+
+    func blockClientMac(name: String, mac: String) async {
+        _ = await execCommand("uci", ["add", "firewall", "rule"])
+        _ = await execCommand("uci", ["set", "firewall.@rule[-1].name=Block \(name)"])
+        _ = await execCommand("uci", ["set", "firewall.@rule[-1].src=lan"])
+        _ = await execCommand("uci", ["set", "firewall.@rule[-1].src_mac=\(mac)"])
+        _ = await execCommand("uci", ["set", "firewall.@rule[-1].dest=wan"])
+        _ = await execCommand("uci", ["set", "firewall.@rule[-1].target=REJECT"])
+        _ = await execCommand("uci", ["commit", "firewall"])
+        _ = await execCommand("/etc/init.d/firewall", ["reload"])
+    }
+
+    func addStaticLease(name: String, mac: String, ip: String) async {
+        _ = await execCommand("uci", ["add", "dhcp", "host"])
+        _ = await execCommand("uci", ["set", "dhcp.@host[-1].name=\(name)"])
+        _ = await execCommand("uci", ["set", "dhcp.@host[-1].mac=\(mac)"])
+        _ = await execCommand("uci", ["set", "dhcp.@host[-1].ip=\(ip)"])
+        _ = await execCommand("uci", ["commit", "dhcp"])
+        _ = await execCommand("/etc/init.d/dnsmasq", ["restart"])
+    }
+
+    func setSqmEnabled(_ enabled: Bool) async {
+        _ = await execCommand("uci", ["set", "sqm.@queue[0].enabled=\(enabled ? "1" : "0")"])
+        _ = await execCommand("uci", ["commit", "sqm"])
+        _ = await execCommand("/etc/init.d/sqm", ["restart"])
+    }
+
+    func setSqmLimits(downKbps: Int, upKbps: Int) async {
+        _ = await execCommand("uci", ["set", "sqm.@queue[0].download=\(downKbps)"])
+        _ = await execCommand("uci", ["set", "sqm.@queue[0].upload=\(upKbps)"])
+        _ = await execCommand("uci", ["commit", "sqm"])
+        _ = await execCommand("/etc/init.d/sqm", ["restart"])
+    }
+
     func runAdblockAction(_ action: String) async {
         _ = await call("luci.adblock-lean", action)
     }
@@ -308,6 +483,11 @@ actor UbusClient {
         _ = await call("uci", "set", ["config": "wireless", "section": section, "values": ["disabled": enabled ? "0" : "1"]])
         _ = await call("uci", "commit", ["config": "wireless"])
         _ = await call("network", "reload")
+    }
+
+    func restartInterface(_ name: String) async {
+        _ = await call("network.interface.\(name)", "down")
+        _ = await call("network.interface.\(name)", "up")
     }
 
     func reboot() async {
