@@ -110,6 +110,7 @@ private fun EasyWRTApp(store: EasyWrtStore) {
     var unlocked by remember { mutableStateOf(!store.isAppLockEnabled()) }
     var client by remember { mutableStateOf<UbusClient?>(null) }
     var isConnecting by remember { mutableStateOf(false) }
+    var isAutoConnecting by remember { mutableStateOf(config.password.isNotBlank()) }
     var loginError by remember { mutableStateOf<String?>(null) }
     var showOnboarding by remember {
         mutableStateOf(!store.hasSeenOnboarding() && config.password.isBlank())
@@ -160,11 +161,15 @@ private fun EasyWRTApp(store: EasyWrtStore) {
     LaunchedEffect(Unit) {
         if (config.password.isNotBlank() && client == null) {
             isConnecting = true
+            isAutoConnecting = true
             val u = UbusClient(config)
             val res = u.login()
             isConnecting = false
+            isAutoConnecting = false
             res.onSuccess { client = u }
                 .onFailure { loginError = it.message }
+        } else {
+            isAutoConnecting = false
         }
     }
 
@@ -195,7 +200,12 @@ private fun EasyWRTApp(store: EasyWrtStore) {
             }
             val activeClient = client
             if (activeClient == null) {
-                if (showOnboarding) {
+                if (isAutoConnecting) {
+                    ConnectingScreen(
+                        routerLabel = config.profileName.ifBlank { config.host },
+                        isRemote = false
+                    )
+                } else if (showOnboarding) {
                     OnboardingScreen(
                         onFinish = {
                             store.setOnboardingSeen(true)
@@ -657,6 +667,12 @@ private fun MainShell(
         }
         CompositionLocalProvider(LocalBarPadding provides innerPadding) {
         Box(modifier = Modifier.fillMaxSize()) {
+            if (snap.updatedAtMs == 0L) {
+                ConnectingScreen(
+                    routerLabel = config.profileName.ifBlank { client.activeHost },
+                    isRemote = client.isRemote
+                )
+            } else {
             AnimatedContent(
                 targetState = routeKey,
                 transitionSpec = {
@@ -788,6 +804,7 @@ private fun MainShell(
                         )
                     }
                 }
+            }
             }
         }
         }
