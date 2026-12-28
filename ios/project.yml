@@ -1,0 +1,41 @@
+name: EasyWRT
+options:
+  bundleIdPrefix: com.easywrt
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+targets:
+  EasyWRT:
+    type: application
+    platform: iOS
+    sources:
+      - path: EasyWRT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.easywrt.app
+        INFOPLIST_FILE: EasyWRT/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: EasyWRT/EasyWRT.entitlements
+    dependencies:
+      - target: EasyWRTWidget
+  EasyWRTWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: EasyWRTWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.easywrt.app.widget
+        INFOPLIST_FILE: EasyWRTWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: EasyWRTWidget/EasyWRTWidget.entitlements
+        SKIP_INSTALL: "YES"
