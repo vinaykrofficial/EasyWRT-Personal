@@ -142,6 +142,14 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
                 Intent(context, EasyWrtWidgetProvider::class.java).apply { action = ACTION_TOGGLE_ADBLOCK },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val settingsIntent = PendingIntent.getActivity(
+                context,
+                3,
+                Intent(context, WidgetConfigActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
 
             ids.forEach { id ->
                 val views = RemoteViews(context.packageName, R.layout.widget_easywrt).apply {
@@ -149,6 +157,7 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
                     setViewVisibility(R.id.w_ab_toggle, if (data.abInstalled) View.VISIBLE else View.GONE)
                     setOnClickPendingIntent(R.id.w_root, openAppIntent)
                     setOnClickPendingIntent(R.id.w_refresh, refreshIntent)
+                    setOnClickPendingIntent(R.id.w_settings, settingsIntent)
                     setOnClickPendingIntent(R.id.w_ab_toggle, toggleAbIntent)
                 }
                 manager.updateAppWidget(id, views)

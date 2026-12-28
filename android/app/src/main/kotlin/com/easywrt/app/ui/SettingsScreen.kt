@@ -1,5 +1,7 @@
 package com.easywrt.app.ui
 
+import android.content.Intent
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -248,6 +250,36 @@ fun SettingsScreen(
                                                 )
                                             }
                                         }
+                                    }
+                                    HorizontalDivider(color = c.border, thickness = 0.6.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                ctx.startActivity(
+                                                    Intent(ctx, com.easywrt.app.widget.WidgetConfigActivity::class.java)
+                                                )
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .background(c.blue.copy(alpha = 0.14f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(UnifiIcons.Settings, contentDescription = null, tint = c.blue, modifier = Modifier.size(18.dp))
+                                            }
+                                            Column {
+                                                Text("Home Screen Widget", color = c.text1, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                                Text("Theme, transparency & font", color = c.text3, fontSize = 11.sp)
+                                            }
+                                        }
+                                        Icon(UnifiIcons.ChevronRight, contentDescription = null, tint = c.text3, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }

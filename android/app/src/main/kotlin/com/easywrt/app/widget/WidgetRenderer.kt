@@ -166,12 +166,32 @@ object WidgetRenderer {
         val refGlyph = "↻"
         canvas.drawText(refGlyph, refCx - tp.measureText(refGlyph) / 2f, headerY + dp(5f), tp)
 
+        // Subtle settings gear button (just left of Refresh — works on all launchers including OxygenOS)
+        val setCx = refCx - dp(30f)
+        fillPaint.color = withAlpha(text3, 0.14f)
+        canvas.drawCircle(setCx, headerY, dp(13f), fillPaint)
+        strokePaint.color = text2
+        strokePaint.strokeWidth = dp(1.4f)
+        canvas.drawCircle(setCx, headerY, dp(3.1f), strokePaint)
+        for (i in 0 until 8) {
+            val ang = i * Math.PI / 4.0
+            val r0 = dp(4.5f)
+            val r1 = dp(6.2f)
+            canvas.drawLine(
+                (setCx + kotlin.math.cos(ang) * r0).toFloat(),
+                (headerY + kotlin.math.sin(ang) * r0).toFloat(),
+                (setCx + kotlin.math.cos(ang) * r1).toFloat(),
+                (headerY + kotlin.math.sin(ang) * r1).toFloat(),
+                strokePaint
+            )
+        }
+
         if (data.updated.isNotBlank()) {
             tp.typeface = regTf
             tp.textSize = dp(10f)
             tp.color = text3
             val uw = tp.measureText(data.updated)
-            canvas.drawText(data.updated, refCx - dp(21f) - uw, headerY + dp(3.5f), tp)
+            canvas.drawText(data.updated, setCx - dp(21f) - uw, headerY + dp(3.5f), tp)
         }
 
         // --- Row 2: Hero Download / Upload (y = 48..100dp) ---
