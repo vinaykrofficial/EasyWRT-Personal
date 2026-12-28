@@ -1004,13 +1004,24 @@ return baseclass.extend({
 			return (clients[mac] ??= { mac: mac, ipaddrs: [], ip6addrs: [], wireless: null, lease: null });
 		};
 
+		/* A dotted FQDN returned by getHostHints for multiple distinct MACs
+		 * is a shared wildcard reverse-DNS PTR (e.g. an ISP IPv6 prefix PTR),
+		 * not a unique host name. */
+		const hintFqdns = {};
+		Object.keys(d.hints || {}).forEach((mac) => {
+			const n = String(d.hints[mac]?.name || '').trim().toLowerCase();
+			if (n.indexOf('.') > 0) (hintFqdns[n] ??= new Set()).add(upper(mac));
+		});
+
 		Object.keys(d.hints || {}).forEach((mac) => {
 			const h = d.hints[mac];
 			const c = touch(mac);
 
 			if (!c) return;
 
-			c.name = c.name || h.name;
+			const hn = String(h.name || '').trim();
+			const sharedPtr = hn.indexOf('.') > 0 && hintFqdns[hn.toLowerCase()]?.size > 1;
+			if (hn && !sharedPtr) c.name = c.name || hn;
 			addAddrs(c.ipaddrs, h.ipaddrs);
 			addAddrs(c.ip6addrs, h.ip6addrs);
 			c.seen = true;
@@ -1022,7 +1033,7 @@ return baseclass.extend({
 			if (!c) return;
 
 			c.lease = l;
-			c.name = c.name || l.hostname;
+			if (l.hostname) c.name = l.hostname;
 
 			if (l.ipaddr && c.ipaddrs.indexOf(l.ipaddr) < 0)
 				c.ipaddrs.unshift(l.ipaddr);
@@ -1062,14 +1073,17 @@ return baseclass.extend({
 			if (n != null && bits > 0 && i.interface != 'loopback')
 				subnets.push({ name: i.interface, net: netOf(n, bits), bits });
 		}));
+		subnets.sort((a, b) => b.bits - a.bits);
 
 		const nets = (ip) => {
 			const n = ip2n(ip);
-			const s = (n == null) ? null : subnets.filter((x) => netOf(n, x.bits) == x.net)[0];
+			const s = (n == null) ? null : subnets.find((x) => netOf(n, x.bits) == x.net);
 
 			return s ? netLabel(s.name) : null;
 		};
 		const idents = {};
+		const CLIENT_GRACE = 300;
+		const nowSec = Number.isFinite(+d.ident?.now) ? +d.ident.now : Date.now() / 1000;
 
 		Object.keys(d.ident?.clients || {}).forEach((m) => idents[upper(m)] = d.ident.clients[m]);
 
@@ -1105,7 +1119,9 @@ return baseclass.extend({
 			c.dev = c.gateway ? null : this.devOf(id);
 			/* Local model evidence is available even with remote images disabled. */
 			c.display = clientDisplay(id, c.name, product, c.ipaddrs[0] || mac);
-			c.online = !!(c.wireless || c.seen || (c.lease && (c.lease.expires == null || c.lease.expires > 0)));
+			const seenAt = +id?.last_seen;
+			const recent = seenAt > 0 && nowSec >= seenAt && nowSec - seenAt <= CLIENT_GRACE;
+			c.online = !!(c.wireless || c.seen || recent || (c.lease && (c.lease.expires == null || c.lease.expires > 0)));
 
 			if (c.wireless) {
 				const s = c.wireless.sta;

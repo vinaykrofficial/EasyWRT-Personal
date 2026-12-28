@@ -199,7 +199,7 @@ const methods = {
 					clients[mac] = apply_override(clients[mac] ?? blank(mac), override);
 			});
 
-			return { clients: clients, updated: d?.updated, running: !!d, rates: rates() };
+			return { clients: clients, updated: d?.updated, now: time(), running: !!d, rates: rates() };
 		}
 	},
 

@@ -49,6 +49,7 @@ function list() {
 					ap.online = r.online === true;
 					ap.error = ap.online ? '' : (r.error || 'offline');
 					ap.clients = ap.online ? r.clients : [];
+					if (ap.online && type(r.mesh_macs) == 'array' && length(r.mesh_macs)) ap.mesh_macs = r.mesh_macs;
 					if (ap.online && type(r.ports) == 'array') {
 						ap.ports = r.ports;
 						if (r.uplink?.confirmed === true) ap.uplink = r.uplink;

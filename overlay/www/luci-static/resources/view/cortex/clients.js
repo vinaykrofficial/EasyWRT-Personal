@@ -111,16 +111,27 @@ async function snapshot(refresh) {
 	]);
 	if (!remote?.aps?.length) return s;
 
+	// Adopted APs belong in Devices, not Clients (same exclusion as Topology).
+	const upper = m => String(m || '').toUpperCase();
+	const apMacs = new Set();
+	for (const ap of remote.aps) {
+		for (const m of [ ap.mac, ...(ap.mesh_macs || []), ...(ap.ports || []).map(p => p.mac) ]) {
+			const u = upper(m);
+			if (u) apMacs.add(u);
+		}
+	}
+
 	// accesspoints.snapshot already drops conflicting associations during roams.
 	// Keep local identities and counters without changing the shared data cache.
-	const rows = new Map(s.clients.map(c => [ c.mac, c ]));
-	const hidden = new Map((s.llonly || []).map(c => [ c.mac, c ]));
+	const rows = new Map(s.clients.filter(c => !apMacs.has(upper(c.mac))).map(c => [ c.mac, c ]));
+	const hidden = new Map((s.llonly || []).filter(c => !apMacs.has(upper(c.mac))).map(c => [ c.mac, c ]));
 	for (const ap of remote.aps) {
 		if (!ap.online) continue;
 		for (const sta of ap.clients || []) {
 			const mac = sta.mac;
+			if (!mac || apMacs.has(upper(mac))) continue;
 			const local = rows.get(mac) || hidden.get(mac);
-			if (!mac || local?.gateway || local?.wireless) continue;
+			if (local?.gateway || local?.wireless) continue;
 			const name = ap.name || ap.mac || ap.id;
 			const c = {
 				mac, kind: 'generic', display: sta.name || mac, ipaddrs: [], ip6addrs: [],

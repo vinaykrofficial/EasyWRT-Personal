@@ -289,7 +289,7 @@ const HOST_RULES = [
 	[ [ 'tablet', '=tab' ], 'tablet', null, 'tablet', 50, null ],
 	[ [ 'phone' ], 'phone', null, 'phone', 45, null ],
 	[ [ 'unifi', '^u6-', '^u7-', '^uap', '^usw', '^udm', '^udr', '^ucg', '^ux-', '^uck' ], 'network', null, 'unifi', 70, 'ubiquiti' ],
-	[ [ 'router', 'gateway', 'openwrt', 'mikrotik', 'fritz', '=eero', 'orbi', '=deco', 'mesh' ], 'network', null, 'router', 55, null ],
+	[ [ 'router', 'gateway', 'openwrt', 'mikrotik', 'fritz', '=eero', 'orbi', '=deco', '^archer', 'mesh' ], 'network', null, 'router', 55, null ],
 	[ [ '=ap', 'access-point', 'accesspoint', 'extender', 'repeater' ], 'network', null, 'ap', 55, null ],
 	[ [ 'switch' ], 'network', null, 'switch', 45, null ]
 ];
@@ -437,7 +437,7 @@ const SERVICES = {
 	'_googlecast._tcp': [ 'streaming', null, 'streaming', 55, 0, null ],
 	'_androidtvremote2._tcp': [ 'tv', 'Android TV', 'tv', 65, 70, null ],
 	'_amzn-wplay._tcp': [ 'streaming', 'Fire OS', 'fire-tv', 45, 40, 'amazon' ],
-	'_amzn-alexa._tcp': [ 'speaker', null, 'echo', 55, 0, 'amazon' ],
+	'_amzn-alexa._tcp': [ 'speaker', null, null, 60, 0, null ],
 	'_sonos._tcp': [ 'speaker', null, 'sonos', 85, 0, 'sonos' ],
 	// Shared playback protocols do not identify the hardware hosting them.
 	'_viziocast._tcp': [ 'tv', null, 'tv', 80, 0, null ],
