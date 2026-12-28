@@ -95,28 +95,60 @@ object WidgetRenderer {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val dark = resolveDark(context, style.theme)
-        val opacity = (1f - style.transparency.coerceIn(0, 85) / 100f)
+        val trans = style.transparency.coerceIn(0, 85)
+        val opacity = 1f - trans / 100f
+        val highContrast = trans >= 20
 
-        // UniFi palette
-        val bgBase = if (dark) 0xFF11161D.toInt() else 0xFFFFFFFF.toInt()
-        val borderBase = if (dark) 0xFF222B36.toInt() else 0xFFE5EAF0.toInt()
-        val dividerBase = if (dark) 0xFF1D2630.toInt() else 0xFFEDF1F5.toInt()
-        val text1 = if (dark) 0xFFF8FAFC.toInt() else 0xFF0B1220.toInt()
-        val text2 = if (dark) 0xFF9AA7B8.toInt() else 0xFF5A6878.toInt()
-        val text3 = if (dark) 0xFF667385.toInt() else 0xFF8C98A9.toInt()
-        val accent = if (dark) 0xFF3B93FF.toInt() else 0xFF006FFF.toInt()
-        val accentSoft = if (dark) 0x263B93FF.toInt() else 0x1A006FFF.toInt()
-        val downCol = if (dark) 0xFF34D399.toInt() else 0xFF059669.toInt()
-        val downFlash = if (dark) 0x3610B981.toInt() else 0x2210B981.toInt()
+        // High-contrast UniFi palette (stays crisp even at high transparency over busy wallpapers)
+        val bgBase = if (dark) 0xFF0E131A.toInt() else 0xFFFFFFFF.toInt()
+        val borderBase = if (dark) 0xFF334155.toInt() else 0xFFCBD5E1.toInt()
+        val dividerBase = if (dark) {
+            if (highContrast) 0x45FFFFFF else 0xFF1D2630.toInt()
+        } else {
+            if (highContrast) 0x350F172A else 0xFFEDF1F5.toInt()
+        }
+        val text1 = if (dark) 0xFFFFFFFF.toInt() else 0xFF090F1A.toInt()
+        val text2 = if (dark) {
+            if (highContrast) 0xFFE2E8F0.toInt() else 0xFFB0BDD0.toInt()
+        } else {
+            if (highContrast) 0xFF1E293B.toInt() else 0xFF475569.toInt()
+        }
+        val text3 = if (dark) {
+            if (highContrast) 0xFFCBD5E1.toInt() else 0xFF8C9BB0.toInt()
+        } else {
+            if (highContrast) 0xFF283548.toInt() else 0xFF5A6878.toInt()
+        }
+        val accent = if (dark) 0xFF5AA9FF.toInt() else 0xFF005EDB.toInt()
+        val accentSoft = if (dark) {
+            if (highContrast) 0x443B93FF else 0x263B93FF
+        } else {
+            if (highContrast) 0x33006FFF else 0x1A006FFF
+        }
+        val downCol = if (dark) 0xFF34D399.toInt() else 0xFF047857.toInt()
+        val downFlash = if (dark) 0x3B10B981 else 0x2B10B981
         val upCol = if (dark) 0xFFF87171.toInt() else 0xFFDC2626.toInt()
-        val upFlash = if (dark) 0x36EF4444.toInt() else 0x1EEF4444.toInt()
-        val warnCol = if (dark) 0xFFFBBF24.toInt() else 0xFFD97706.toInt()
-        val trackCol = if (dark) 0xFF222C38.toInt() else 0xFFEDF1F5.toInt()
+        val upFlash = if (dark) 0x3BEF4444 else 0x26EF4444
+        val warnCol = if (dark) 0xFFFBBF24.toInt() else 0xFFB45309.toInt()
+        val trackCol = if (dark) {
+            if (highContrast) 0x55FFFFFF else 0xFF222C38.toInt()
+        } else {
+            if (highContrast) 0x440F172A else 0xFFE2E8F0.toInt()
+        }
 
         val (regTf, boldTf) = getFonts(context, style.fontName)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE }
-        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { isSubpixelText = true }
+        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            isSubpixelText = true
+            if (highContrast) {
+                setShadowLayer(
+                    dp(2.2f),
+                    0f,
+                    dp(0.8f),
+                    if (dark) 0xAA000000.toInt() else 0xBBFFFFFF.toInt()
+                )
+            }
+        }
 
         // Outer card with transparency
         val cardRect = RectF(dp(0.5f), dp(0.5f), w - dp(0.5f), h - dp(0.5f))
