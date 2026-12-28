@@ -17,6 +17,7 @@ data class WidgetRenderData(
     val host: String = "EasyWRT",
     val uptime: String = "",
     val ping: String = "",
+    val isRemote: Boolean = false,
     val updated: String = "",
     val down: String = "0 bps",
     val up: String = "0 bps",
@@ -186,6 +187,17 @@ object WidgetRenderer {
             tp.textSize = dp(11f)
             tp.color = downCol
             canvas.drawText(data.ping, hx, headerY + dp(4f), tp)
+            hx += tp.measureText(data.ping) + dp(6f)
+        }
+        if (data.isRemote) {
+            tp.typeface = boldTf
+            tp.textSize = dp(9f)
+            val tw = tp.measureText("TS") + dp(8f)
+            val tsRect = RectF(hx, headerY - dp(6.5f), hx + tw, headerY + dp(6.5f))
+            fillPaint.color = accentSoft
+            canvas.drawRoundRect(tsRect, dp(4f), dp(4f), fillPaint)
+            tp.color = accent
+            canvas.drawText("TS", tsRect.left + dp(4f), headerY + dp(3.3f), tp)
         }
 
         // Refresh pill button (right edge, center = innerR - 13dp, headerY)

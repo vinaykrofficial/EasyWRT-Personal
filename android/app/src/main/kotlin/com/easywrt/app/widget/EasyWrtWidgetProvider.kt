@@ -56,7 +56,7 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
                                 val snap = client.fetchSnapshot()
                                 val pingObj = client.call("cortex.isp", "status")
                                 val pingMs = pingObj?.optDouble("ping_ms", -1.0)?.takeIf { it > 0.0 }
-                                pushSnapshot(context, snap, pingMs)
+                                pushSnapshot(context, snap, pingMs, client.isRemote)
                             }
                         }
                     }
@@ -90,6 +90,7 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
                 host = prefs.getString("host", "EasyWRT") ?: "EasyWRT",
                 uptime = prefs.getString("uptime", "").orEmpty(),
                 ping = prefs.getString("ping", "").orEmpty(),
+                isRemote = prefs.getBoolean("is_remote", false),
                 updated = prefs.getString("updated", "").orEmpty(),
                 down = prefs.getString("down", "0 bps") ?: "0 bps",
                 up = prefs.getString("up", "0 bps") ?: "0 bps",
@@ -170,7 +171,7 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        fun pushSnapshot(context: Context, snap: DashboardSnapshot, pingMs: Double? = null) {
+        fun pushSnapshot(context: Context, snap: DashboardSnapshot, pingMs: Double? = null, isRemote: Boolean = false) {
             if (snap.updatedAtMs == 0L) return
             val prefs = context.getSharedPreferences("easywrt_widget", Context.MODE_PRIVATE)
             val wanPort = snap.ports.firstOrNull { it.device.startsWith("wan", ignoreCase = true) || it.label.equals("wan", ignoreCase = true) }
@@ -218,6 +219,7 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
                 .putString("host", snap.board.hostname)
                 .putString("uptime", fmtUptime(snap.board.uptimeSec))
                 .putString("ping", pingStr)
+                .putBoolean("is_remote", isRemote)
                 .putString("updated", timeStr)
                 .putString("down", fmtRate(downBps))
                 .putString("up", fmtRate(upBps))

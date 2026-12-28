@@ -101,20 +101,23 @@ class WidgetLiveService : Service() {
         if (pollJob?.isActive == true) return
         pollJob = scope.launch {
             var client: UbusClient? = null
-            var lastHost = ""
+            var lastKey = ""
             var tick = 0
+            var failures = 0
             while (isActive) {
                 if (!hasWidgets()) {
                     stopSelf()
                     break
                 }
+                var succeeded = false
                 runCatching {
                     val cfg = EasyWrtStore(this@WidgetLiveService).loadConfig()
+                    val key = "${cfg.host}|${cfg.remoteHost}|${cfg.useHttps}"
                     if (cfg.host.isNotBlank() && cfg.password.isNotBlank()) {
-                        if (client == null || cfg.host != lastHost) {
+                        if (client == null || key != lastKey) {
                             client = UbusClient(cfg)
-                            lastHost = cfg.host
-                            client?.login()
+                            lastKey = key
+                            client!!.login()
                         }
                         val activeClient = client ?: return@runCatching
                         var snap = activeClient.fetchSnapshot()
@@ -123,18 +126,33 @@ class WidgetLiveService : Service() {
                                 snap = activeClient.fetchSnapshot()
                             }
                         }
-                        val pingMs = if (tick % 10 == 0) {
-                            activeClient.call("cortex.isp", "status")
-                                ?.optDouble("ping_ms", -1.0)
-                                ?.takeIf { it > 0.0 }
-                        } else {
-                            null
+                        if (snap.updatedAtMs > 0L) {
+                            succeeded = true
+                            val pingMs = if (tick % 10 == 0) {
+                                activeClient.call("cortex.isp", "status")
+                                    ?.optDouble("ping_ms", -1.0)
+                                    ?.takeIf { it > 0.0 }
+                            } else {
+                                null
+                            }
+                            EasyWrtWidgetProvider.pushSnapshot(
+                                this@WidgetLiveService,
+                                snap,
+                                pingMs,
+                                activeClient.isRemote
+                            )
                         }
-                        EasyWrtWidgetProvider.pushSnapshot(this@WidgetLiveService, snap, pingMs)
                     }
                 }
+                failures = if (succeeded) 0 else (failures + 1).coerceAtMost(4)
+                val nextDelay = when (failures) {
+                    0 -> POLL_INTERVAL_MS
+                    1 -> 5_000L
+                    2 -> 10_000L
+                    else -> 15_000L
+                }
                 tick++
-                delay(POLL_INTERVAL_MS)
+                delay(nextDelay)
             }
         }
     }

@@ -39,6 +39,7 @@ fun LoginScreen(
 ) {
     val c = LocalEasyWRTColors.current
     var host by remember(initial.host) { mutableStateOf(initial.host) }
+    var remoteHost by remember(initial.remoteHost) { mutableStateOf(initial.remoteHost) }
     var username by remember(initial.username) { mutableStateOf(initial.username) }
     var password by remember(initial.password) { mutableStateOf(initial.password) }
     var showPassword by remember { mutableStateOf(false) }
@@ -52,6 +53,7 @@ fun LoginScreen(
                     id = host.trim(),
                     profileName = host.trim(),
                     host = host.trim(),
+                    remoteHost = remoteHost.trim(),
                     username = username.trim(),
                     password = password,
                     useHttps = useHttps,
@@ -162,6 +164,7 @@ fun LoginScreen(
                         border = BorderStroke(1.dp, if (selected) c.blue else c.border),
                         modifier = Modifier.clickable {
                             host = p.host
+                            remoteHost = p.remoteHost
                             username = p.username
                             password = p.password
                             useHttps = p.useHttps
@@ -193,8 +196,23 @@ fun LoginScreen(
                 OutlinedTextField(
                     value = host,
                     onValueChange = { host = it },
-                    label = { Text("Router IP or host") },
+                    label = { Text("Router IP or host (LAN)") },
                     placeholder = { Text("192.168.1.1", color = c.text3) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = remoteHost,
+                    onValueChange = { remoteHost = it },
+                    label = { Text("Tailscale / Remote host (optional)") },
+                    placeholder = { Text("100.x.y.z or router.ts.net", color = c.text3) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = fieldColors,

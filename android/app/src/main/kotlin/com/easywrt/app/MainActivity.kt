@@ -359,7 +359,7 @@ private fun MainShell(
             runCatching {
                 val next = client.fetchSnapshot()
                 snap = next
-                EasyWrtWidgetProvider.pushSnapshot(ctx, next)
+                EasyWrtWidgetProvider.pushSnapshot(ctx, next, isRemote = client.isRemote)
                 AlertNotifier.evaluate(ctx, next, alertsEnabled)
             }
             delay(4000)
@@ -372,7 +372,7 @@ private fun MainShell(
             runCatching {
                 val next = client.fetchSnapshot()
                 snap = next
-                EasyWrtWidgetProvider.pushSnapshot(ctx, next)
+                EasyWrtWidgetProvider.pushSnapshot(ctx, next, isRemote = client.isRemote)
             }
             isRefreshing = false
         }
@@ -477,6 +477,20 @@ private fun MainShell(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        if (client.isRemote) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = c.blue.copy(alpha = 0.14f)
+                                            ) {
+                                                Text(
+                                                    "TS",
+                                                    color = c.blue,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                     DropdownMenu(expanded = showProfiles, onDismissRequest = { showProfiles = false }) {
                                         profiles.forEach { p ->

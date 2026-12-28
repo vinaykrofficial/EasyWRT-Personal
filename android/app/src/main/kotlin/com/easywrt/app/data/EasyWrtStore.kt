@@ -13,6 +13,7 @@ class EasyWrtStore(context: Context) {
         val activeId = prefs.getString("active_profile", null)
         return list.firstOrNull { it.id == activeId } ?: list.firstOrNull() ?: RouterConfig(
             host = prefs.getString("host", "192.168.1.1") ?: "192.168.1.1",
+            remoteHost = prefs.getString("remote_host", "") ?: "",
             username = prefs.getString("username", "root") ?: "root",
             password = SecurePrefs.decrypt(prefs.getString("password", "") ?: ""),
             useHttps = prefs.getBoolean("use_https", false),
@@ -48,6 +49,7 @@ class EasyWrtStore(context: Context) {
                             id = o.optString("id", "p$i"),
                             profileName = o.optString("name", o.optString("host")),
                             host = o.optString("host"),
+                            remoteHost = o.optString("remoteHost", ""),
                             username = o.optString("username", "root"),
                             password = SecurePrefs.decrypt(o.optString("password", "")),
                             useHttps = o.optBoolean("https", false),
@@ -69,6 +71,7 @@ class EasyWrtStore(context: Context) {
         prefs.edit()
             .putString("active_profile", id)
             .putString("host", normalized.host)
+            .putString("remote_host", normalized.remoteHost)
             .putString("username", normalized.username)
             .putString("password", SecurePrefs.encrypt(normalized.password))
             .putBoolean("use_https", normalized.useHttps)
@@ -89,6 +92,7 @@ class EasyWrtStore(context: Context) {
                     .put("id", p.id)
                     .put("name", p.profileName)
                     .put("host", p.host)
+                    .put("remoteHost", p.remoteHost)
                     .put("username", p.username)
                     .put("password", SecurePrefs.encrypt(p.password))
                     .put("https", p.useHttps)

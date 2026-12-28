@@ -22,12 +22,21 @@ class UbusClient(private val config: RouterConfig) {
     var sessionId: String? = null
         private set
 
+    @Volatile
+    var activeHost: String = config.host
+        private set
+
+    val isRemote: Boolean
+        get() = config.remoteHost.isNotBlank() &&
+            activeHost.trim().equals(config.remoteHost.trim(), ignoreCase = true) &&
+            !activeHost.trim().equals(config.host.trim(), ignoreCase = true)
+
     private val ratePrev = mutableMapOf<String, RatePrev>()
     private val livePrev = mutableMapOf<String, Pair<Long, Pair<Long, Long>>>()
 
     private data class RatePrev(val tMs: Long, val rx: Long, val tx: Long, val down: Double, val up: Double)
 
-    private fun openConnection(urlStr: String, readTimeoutMs: Int = 8000): HttpURLConnection {
+    private fun openConnection(urlStr: String, readTimeoutMs: Int = 8000, connectTimeoutMs: Int = 6000): HttpURLConnection {
         val conn = URL(urlStr).openConnection() as HttpURLConnection
         if (conn is HttpsURLConnection && config.trustSelfSigned) {
             val tm = arrayOf<TrustManager>(object : X509TrustManager {
@@ -40,7 +49,7 @@ class UbusClient(private val config: RouterConfig) {
             conn.sslSocketFactory = sc.socketFactory
             conn.setHostnameVerifier { _, _ -> true }
         }
-        conn.connectTimeout = 6000
+        conn.connectTimeout = connectTimeoutMs
         conn.readTimeout = readTimeoutMs
         conn.requestMethod = "POST"
         conn.doOutput = true
@@ -48,8 +57,13 @@ class UbusClient(private val config: RouterConfig) {
         return conn
     }
 
-    private fun postJson(body: JSONObject, readTimeoutMs: Int = 8000): JSONObject {
-        val conn = openConnection("${config.baseUrl}/ubus", readTimeoutMs)
+    private fun postJson(
+        body: JSONObject,
+        readTimeoutMs: Int = 8000,
+        targetHost: String = activeHost,
+        connectTimeoutMs: Int = 6000
+    ): JSONObject {
+        val conn = openConnection("${config.urlFor(targetHost)}/ubus", readTimeoutMs, connectTimeoutMs)
         try {
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
                 it.write(body.toString())
@@ -65,27 +79,50 @@ class UbusClient(private val config: RouterConfig) {
         }
     }
 
+    private fun loginAtHost(targetHost: String, connectTimeoutMs: Int): String {
+        val params = JSONArray()
+            .put("00000000000000000000000000000000")
+            .put("session")
+            .put("login")
+            .put(JSONObject().put("username", config.username).put("password", config.password))
+        val req = JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", 1)
+            .put("method", "call")
+            .put("params", params)
+        val resp = postJson(req, readTimeoutMs = 8000, targetHost = targetHost, connectTimeoutMs = connectTimeoutMs)
+        val result = resp.optJSONArray("result")
+            ?: throw IllegalStateException(resp.optJSONObject("error")?.optString("message") ?: "Invalid ubus response")
+        if (result.optInt(0, -1) != 0) throw IllegalStateException("Invalid username or password")
+        val sid = result.optJSONObject(1)?.optString("ubus_rpc_session").orEmpty()
+        if (sid.isBlank()) throw IllegalStateException("Empty session token")
+        return sid
+    }
+
     suspend fun login(): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            val params = JSONArray()
-                .put("00000000000000000000000000000000")
-                .put("session")
-                .put("login")
-                .put(JSONObject().put("username", config.username).put("password", config.password))
-            val req = JSONObject()
-                .put("jsonrpc", "2.0")
-                .put("id", 1)
-                .put("method", "call")
-                .put("params", params)
-            val resp = postJson(req)
-            val result = resp.optJSONArray("result")
-                ?: throw IllegalStateException(resp.optJSONObject("error")?.optString("message") ?: "Invalid ubus response")
-            if (result.optInt(0, -1) != 0) throw IllegalStateException("Invalid username or password")
-            val sid = result.optJSONObject(1)?.optString("ubus_rpc_session").orEmpty()
-            if (sid.isBlank()) throw IllegalStateException("Empty session token")
-            sessionId = sid
-            sid
+        val candidates = buildList {
+            val primary = config.host.trim()
+            val remote = config.remoteHost.trim()
+            if (primary.isNotBlank()) add(primary)
+            if (remote.isNotBlank() && !remote.equals(primary, ignoreCase = true)) add(remote)
         }
+        var lastError: Throwable? = null
+        for ((idx, candidate) in candidates.withIndex()) {
+            val connectMs = if (candidates.size > 1 && idx == 0) 3500 else 6000
+            try {
+                val sid = loginAtHost(candidate, connectMs)
+                activeHost = candidate
+                sessionId = sid
+                return@withContext Result.success(sid)
+            } catch (e: Throwable) {
+                lastError = e
+                // Don't retry fallback if credentials are explicitly rejected.
+                if (e.message == "Invalid username or password") {
+                    return@withContext Result.failure(e)
+                }
+            }
+        }
+        Result.failure(lastError ?: IllegalStateException("Could not reach router"))
     }
 
     suspend fun call(

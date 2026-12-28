@@ -4,18 +4,21 @@ data class RouterConfig(
     val id: String = "default",
     val profileName: String = "Home Router",
     val host: String = "192.168.1.1",
+    val remoteHost: String = "",
     val username: String = "root",
     val password: String = "",
     val useHttps: Boolean = false,
     val trustSelfSigned: Boolean = true
 ) {
+    fun urlFor(targetHost: String): String {
+        val clean = targetHost.trim().removeSuffix("/")
+            .removePrefix("http://").removePrefix("https://")
+        val scheme = if (useHttps) "https" else "http"
+        return "$scheme://$clean"
+    }
+
     val baseUrl: String
-        get() {
-            val clean = host.trim().removeSuffix("/")
-                .removePrefix("http://").removePrefix("https://")
-            val scheme = if (useHttps) "https" else "http"
-            return "$scheme://$clean"
-        }
+        get() = urlFor(host)
 }
 
 data class BoardInfo(
