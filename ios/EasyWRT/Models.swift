@@ -117,7 +117,7 @@ struct DataMapProbe: Identifiable, Equatable {
     var method: String
 }
 
-struct DataMapSnapshot: Equatable {
+struct DataMapSnapshot {
     var countries: [DataMapCountry] = []
     var carriers: [(String, Int)] = []
     var probes: [DataMapProbe] = []
