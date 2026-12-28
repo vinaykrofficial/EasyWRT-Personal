@@ -16,6 +16,7 @@ import com.easywrt.app.data.UbusClient
 import com.easywrt.app.data.fmtBytes
 import com.easywrt.app.data.fmtRate
 import com.easywrt.app.data.fmtUptime
+import com.easywrt.app.ui.theme.SYSTEM_FONT_NAME
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,35 +84,43 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
             else -> "$n"
         }
 
+        fun readData(context: Context): WidgetRenderData {
+            val prefs = context.getSharedPreferences("easywrt_widget", Context.MODE_PRIVATE)
+            return WidgetRenderData(
+                host = prefs.getString("host", "EasyWRT") ?: "EasyWRT",
+                uptime = prefs.getString("uptime", "").orEmpty(),
+                ping = prefs.getString("ping", "").orEmpty(),
+                updated = prefs.getString("updated", "").orEmpty(),
+                down = prefs.getString("down", "0 bps") ?: "0 bps",
+                up = prefs.getString("up", "0 bps") ?: "0 bps",
+                downActive = prefs.getBoolean("down_active", false),
+                upActive = prefs.getBoolean("up_active", false),
+                flashPhase = prefs.getBoolean("flash_phase", false),
+                abInstalled = prefs.getBoolean("ab_installed", false),
+                abActive = prefs.getBoolean("ab_active", false),
+                abPct = prefs.getInt("ab_pct", 0),
+                abLabel = prefs.getString("blocked", "—") ?: "—",
+                abDetail = prefs.getString("ab_detail", "Open app to sync stats") ?: "Open app to sync stats",
+                dataSplit = prefs.getString("data_split", "↓ — · ↑ —") ?: "↓ — · ↑ —",
+                dataTotal = prefs.getString("data_total", "—") ?: "—",
+                clients = prefs.getString("clients", "0 online") ?: "0 online",
+                clientsSub = prefs.getString("clients_sub", "").orEmpty(),
+                ram = prefs.getString("ram", "—") ?: "—",
+                load = prefs.getString("load", "").orEmpty(),
+                wanIp = prefs.getString("wan_ip", "—") ?: "—",
+                isp = prefs.getString("isp", "").orEmpty()
+            )
+        }
+
         fun renderWidgets(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val prefs = context.getSharedPreferences("easywrt_widget", Context.MODE_PRIVATE)
-            val host = prefs.getString("host", "EasyWRT") ?: "EasyWRT"
-            val uptime = prefs.getString("uptime", "").orEmpty()
-            val ping = prefs.getString("ping", "").orEmpty()
-            val updated = prefs.getString("updated", "").orEmpty()
-            val down = prefs.getString("down", "0 bps") ?: "0 bps"
-            val up = prefs.getString("up", "0 bps") ?: "0 bps"
-            val downActive = prefs.getBoolean("down_active", false)
-            val upActive = prefs.getBoolean("up_active", false)
-            val flashPhase = prefs.getBoolean("flash_phase", false)
-            val clients = prefs.getString("clients", "0 online") ?: "0 online"
-            val clientsSub = prefs.getString("clients_sub", "").orEmpty()
-            val abActive = prefs.getBoolean("ab_active", false)
-            val abInstalled = prefs.getBoolean("ab_installed", false)
-            val abPct = prefs.getInt("ab_pct", 0)
-            val abBlockedLabel = prefs.getString("blocked", "—") ?: "—"
-            val abDetail = prefs.getString("ab_detail", "Open app to sync stats") ?: "Open app to sync stats"
-            val ram = prefs.getString("ram", "—") ?: "—"
-            val load = prefs.getString("load", "").orEmpty()
-            val dataTotal = prefs.getString("data_total", "—") ?: "—"
-            val dataSplit = prefs.getString("data_split", "↓ — · ↑ —") ?: "↓ — · ↑ —"
-            val wanIp = prefs.getString("wan_ip", "—") ?: "—"
-            val isp = prefs.getString("isp", "").orEmpty()
-
-            val downBg = if (downActive && flashPhase) R.drawable.widget_flash_down else R.drawable.widget_flash_idle
-            val upBg = if (upActive && flashPhase) R.drawable.widget_flash_up else R.drawable.widget_flash_idle
-            val downColor = context.getColor(if (downActive) R.color.w_down else R.color.w_text1)
-            val upColor = context.getColor(if (upActive) R.color.w_up else R.color.w_text1)
+            val data = readData(context)
+            val style = WidgetStyle(
+                theme = prefs.getString("widget_theme", "auto") ?: "auto",
+                transparency = prefs.getInt("widget_transparency", 0),
+                fontName = prefs.getString("widget_font", SYSTEM_FONT_NAME) ?: SYSTEM_FONT_NAME
+            )
+            val bmp = WidgetRenderer.render(context, data, style)
 
             val openAppIntent = PendingIntent.getActivity(
                 context,
@@ -136,38 +145,8 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
 
             ids.forEach { id ->
                 val views = RemoteViews(context.packageName, R.layout.widget_easywrt).apply {
-                    setTextViewText(R.id.w_host, host)
-                    setTextViewText(R.id.w_uptime, uptime)
-                    if (ping.isNotBlank()) {
-                        setViewVisibility(R.id.w_ping, View.VISIBLE)
-                        setTextViewText(R.id.w_ping, ping)
-                    } else {
-                        setViewVisibility(R.id.w_ping, View.GONE)
-                    }
-                    setTextViewText(R.id.w_updated, updated)
-                    setInt(R.id.w_down_box, "setBackgroundResource", downBg)
-                    setInt(R.id.w_up_box, "setBackgroundResource", upBg)
-                    setTextViewText(R.id.w_down, down)
-                    setTextColor(R.id.w_down, downColor)
-                    setTextViewText(R.id.w_up, up)
-                    setTextColor(R.id.w_up, upColor)
-                    setTextViewText(R.id.w_blocked, abBlockedLabel)
-                    setTextColor(
-                        R.id.w_blocked,
-                        context.getColor(if (abActive) R.color.w_accent else R.color.w_warn)
-                    )
-                    setViewVisibility(R.id.w_ab_toggle, if (abInstalled) View.VISIBLE else View.GONE)
-                    setTextViewText(R.id.w_ab_toggle, if (abActive) "Pause" else "Resume")
-                    setProgressBar(R.id.w_ab_bar, 100, abPct.coerceIn(0, 100), false)
-                    setTextViewText(R.id.w_ab_detail, abDetail)
-                    setTextViewText(R.id.w_data_total, dataTotal)
-                    setTextViewText(R.id.w_data_split, dataSplit)
-                    setTextViewText(R.id.w_clients, clients)
-                    setTextViewText(R.id.w_clients_sub, clientsSub)
-                    setTextViewText(R.id.w_ram, ram)
-                    setTextViewText(R.id.w_load, load)
-                    setTextViewText(R.id.w_wan_ip, wanIp)
-                    setTextViewText(R.id.w_isp, isp)
+                    setImageViewBitmap(R.id.w_canvas, bmp)
+                    setViewVisibility(R.id.w_ab_toggle, if (data.abInstalled) View.VISIBLE else View.GONE)
                     setOnClickPendingIntent(R.id.w_root, openAppIntent)
                     setOnClickPendingIntent(R.id.w_refresh, refreshIntent)
                     setOnClickPendingIntent(R.id.w_ab_toggle, toggleAbIntent)
@@ -185,7 +164,6 @@ class EasyWrtWidgetProvider : AppWidgetProvider() {
             val txBytes = wanPort?.txBytes ?: 0L
             val totalBytes = rxBytes + txBytes
 
-            // Compute live speed from WAN byte deltas, falling back to sum of client rates.
             val nowMs = System.currentTimeMillis()
             val prevTs = prefs.getLong("prev_wan_ts", 0L)
             val prevRx = prefs.getLong("prev_wan_rx", 0L)

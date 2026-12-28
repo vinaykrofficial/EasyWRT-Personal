@@ -47,13 +47,17 @@ private fun fontSlug(name: String): String =
 private fun cachedFontFile(context: Context, name: String): File =
     File(File(context.filesDir, "fonts").apply { mkdirs() }, "${fontSlug(name)}.ttf")
 
-fun loadCachedFontFamily(context: Context, name: String): FontFamily? {
-    if (name.isBlank() || name.equals(SYSTEM_FONT_NAME, ignoreCase = true)) return FontFamily.Default
+fun loadCachedTypeface(context: Context, name: String): Typeface? {
+    if (name.isBlank() || name.equals(SYSTEM_FONT_NAME, ignoreCase = true)) return Typeface.DEFAULT
     val file = cachedFontFile(context, name)
     if (!file.exists() || file.length() < 1024L) return null
-    return runCatching {
-        FontFamily(ComposeTypeface(Typeface.createFromFile(file)))
-    }.getOrNull()
+    return runCatching { Typeface.createFromFile(file) }.getOrNull()
+}
+
+fun loadCachedFontFamily(context: Context, name: String): FontFamily? {
+    if (name.isBlank() || name.equals(SYSTEM_FONT_NAME, ignoreCase = true)) return FontFamily.Default
+    val tf = loadCachedTypeface(context, name) ?: return null
+    return FontFamily(ComposeTypeface(tf))
 }
 
 suspend fun fetchGoogleFontFamily(context: Context, rawName: String): Result<FontFamily> =

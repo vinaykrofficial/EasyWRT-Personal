@@ -8,4 +8,6 @@
     android:initialLayout="@layout/widget_easywrt"
     android:previewLayout="@layout/widget_easywrt"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:configure="com.easywrt.app.widget.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable" />
