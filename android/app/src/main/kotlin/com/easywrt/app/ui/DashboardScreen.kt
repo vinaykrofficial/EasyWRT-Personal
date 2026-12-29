@@ -22,7 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -616,6 +618,77 @@ fun DashboardScreen(
                 ProgressMetric("RAM disk (/tmp)", "${snap.tmpUsedPct}% · ${fmtBytes(snap.tmpFreeBytes)} free", snap.tmpUsedPct / 100f, c.amber)
                 Spacer(Modifier.height(4.dp))
                 KvRow("CPU Load (1m)", String.format("%.2f", snap.board.load1m), showDivider = false)
+            }
+        }
+
+        // Top services card (CPU & memory breakdown)
+        if (snap.topServices.isNotEmpty()) {
+            item {
+                var sortByCpu by remember { mutableStateOf(false) }
+                val ranked = remember(snap.topServices, sortByCpu) {
+                    if (sortByCpu) snap.topServices.sortedByDescending { it.cpuPct }
+                    else snap.topServices.sortedByDescending { it.memBytes }
+                }
+                val maxMem = (ranked.maxOfOrNull { it.memBytes } ?: 1L).coerceAtLeast(1L)
+                val maxCpu = (ranked.maxOfOrNull { it.cpuPct } ?: 1.0).coerceAtLeast(1.0)
+                SectionCard(
+                    title = "Top services",
+                    trailing = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(false to "Memory", true to "CPU").forEach { (cpuMode, label) ->
+                                val active = sortByCpu == cpuMode
+                                Text(
+                                    text = label,
+                                    color = if (active) c.blue else c.text3,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (active) c.blue.copy(alpha = 0.14f) else Color.Transparent)
+                                        .clickable { sortByCpu = cpuMode }
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    ranked.forEachIndexed { idx, svc ->
+                        val frac = if (sortByCpu) (svc.cpuPct / maxCpu).toFloat().coerceIn(0.03f, 1f)
+                        else (svc.memBytes.toFloat() / maxMem.toFloat()).coerceIn(0.03f, 1f)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(svc.name, color = c.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = if (svc.cpuPct > 0.0) String.format("%.1f%% · %s", svc.cpuPct, fmtBytes(svc.memBytes))
+                                    else fmtBytes(svc.memBytes),
+                                    color = c.text2,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(c.surfaceAlt)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(frac)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(if (sortByCpu) c.amber else c.blue)
+                                )
+                            }
+                            if (idx < ranked.lastIndex) Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
             }
         }
     }

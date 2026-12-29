@@ -203,6 +203,12 @@ data class SpeedTestResult(
     val server: String
 )
 
+data class ServiceUsage(
+    val name: String,
+    val cpuPct: Double = 0.0,
+    val memBytes: Long = 0L
+)
+
 data class DashboardSnapshot(
     val board: BoardInfo = BoardInfo(),
     val wan: WanInfo = WanInfo(),
@@ -222,5 +228,6 @@ data class DashboardSnapshot(
     val tmpFreeBytes: Long = 0,
     val liveDevices: List<String> = emptyList(),
     val topApps: List<Pair<String, Long>> = emptyList(),
+    val topServices: List<ServiceUsage> = emptyList(),
     val updatedAtMs: Long = 0
 )

@@ -520,6 +520,21 @@ class UbusClient(private val config: RouterConfig) {
         }
 
         val clientsByMac = mutableMapOf<String, ClientInfo>()
+        // Active bridge FDB entries so unplugged wired devices don't stay "online" from stale DHCP leases.
+        val activeFdbMacs = mutableSetOf<String>()
+        val fdbOut = execCommand("bridge", listOf("fdb", "show"), readTimeoutMs = 4000)
+        if (fdbOut.isNotBlank()) {
+            fdbOut.lineSequence().forEach { line ->
+                val l = line.trim().lowercase(Locale.US)
+                if (l.isNotBlank() && "permanent" !in l && "static" !in l && "self" !in l) {
+                    val mac = l.substringBefore(' ').uppercase(Locale.US)
+                    if (mac.length == 17 && mac.count { it == ':' } == 5 && mac != "00:00:00:00:00:00") {
+                        activeFdbMacs.add(mac)
+                    }
+                }
+            }
+        }
+        val fdbKnown = activeFdbMacs.isNotEmpty()
         if (hintsObj != null) {
             val hKeys = hintsObj.keys()
             while (hKeys.hasNext()) {
@@ -534,6 +549,7 @@ class UbusClient(private val config: RouterConfig) {
                 val rawName = lease?.first?.ifBlank { null } ?: hintName.ifBlank { ip.ifBlank { mac } }
                 val wifi = wifiClientMap[mac]
                 val rate = nlbw[mac]
+                val isOnline = if (fdbKnown) (wifi != null || mac in activeFdbMacs) else (wifi != null || ip.isNotBlank())
                 clientsByMac[mac] = ClientInfo(
                     mac = mac,
                     name = rawName,
@@ -543,7 +559,7 @@ class UbusClient(private val config: RouterConfig) {
                     wireless = wifi != null,
                     ssid = wifi?.first.orEmpty(),
                     signalDbm = wifi?.second,
-                    online = wifi != null || ip.isNotBlank(),
+                    online = isOnline,
                     downBps = rate?.first?.first ?: 0.0,
                     upBps = rate?.first?.second ?: 0.0,
                     rxBytes = rate?.second?.first ?: 0L,
@@ -694,6 +710,29 @@ class UbusClient(private val config: RouterConfig) {
         if (topApps.isEmpty()) takeRows(activityObj?.optJSONArray("sites"))
         if (topApps.isEmpty()) takeRows(activityObj?.optJSONArray("domains"))
 
+        // Top services (CPU & memory) via cortex.hw.processes
+        val topServices = mutableListOf<ServiceUsage>()
+        val hwProcsObj = call("cortex.hw", "processes")
+        val procArr = hwProcsObj?.optJSONArray("processes")
+            ?: hwProcsObj?.optJSONArray("items")
+            ?: hwProcsObj?.optJSONArray("list")
+        if (procArr != null) {
+            for (i in 0 until procArr.length()) {
+                val p = procArr.optJSONObject(i) ?: continue
+                val name = p.optString("name").ifBlank { p.optString("service").ifBlank { p.optString("comm") } }
+                if (name.isBlank()) continue
+                val cpu = p.optDouble("cpu", p.optDouble("cpu_pct", 0.0)).coerceAtLeast(0.0)
+                val rssBytes = when {
+                    p.has("rss_bytes") -> p.optLong("rss_bytes", 0L)
+                    p.has("mem_bytes") -> p.optLong("mem_bytes", 0L)
+                    p.has("rss_kb") -> p.optLong("rss_kb", 0L) * 1024L
+                    p.has("rss") -> p.optLong("rss", 0L) * 1024L
+                    else -> 0L
+                }
+                topServices.add(ServiceUsage(name = name, cpuPct = cpu, memBytes = rssBytes))
+            }
+        }
+
         return DashboardSnapshot(
             board = board,
             wan = wan,
@@ -713,6 +752,7 @@ class UbusClient(private val config: RouterConfig) {
             tmpFreeBytes = (tmpFs?.optLong("avail", tmpFs.optLong("free", 0L)) ?: 0L) * 1024L,
             liveDevices = liveDevs,
             topApps = topApps,
+            topServices = topServices.sortedByDescending { it.memBytes }.take(8),
             updatedAtMs = System.currentTimeMillis()
         )
     }
