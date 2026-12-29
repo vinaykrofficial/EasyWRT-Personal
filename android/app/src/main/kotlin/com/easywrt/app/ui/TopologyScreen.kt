@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easywrt.app.data.ClientInfo
 import com.easywrt.app.data.DashboardSnapshot
+import com.easywrt.app.data.UsbDeviceInfo
+import com.easywrt.app.data.fmtBytes
 import com.easywrt.app.data.fmtRate
 import com.easywrt.app.ui.theme.LocalEasyWRTColors
 import kotlin.math.log10
@@ -122,7 +124,7 @@ fun TopologyScreen(snap: DashboardSnapshot) {
                     accent = c.blue
                 )
 
-                if (groups.isNotEmpty()) {
+                if (groups.isNotEmpty() || snap.usbDevices.isNotEmpty()) {
                     FlowStem(totalRate, phase, 26, c.border, c.blue, c.green, c.amber)
                     // Horizontal branch columns (UniFi style)
                     Row(
@@ -143,6 +145,23 @@ fun TopologyScreen(snap: DashboardSnapshot) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     list.forEach { client ->
                                         TopoClientCard(client, phase, c.border, c.blue, c.green, c.amber)
+                                    }
+                                }
+                            }
+                        }
+                        if (snap.usbDevices.isNotEmpty()) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                TopoNode(
+                                    title = "USB",
+                                    subtitle = "${snap.usbDevices.size} attached",
+                                    rateText = "",
+                                    accent = c.amber,
+                                    compact = true
+                                )
+                                FlowStem(0.0, phase, 22, c.border, c.blue, c.green, c.amber)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    snap.usbDevices.forEach { usb ->
+                                        TopoUsbCard(usb)
                                     }
                                 }
                             }
@@ -293,6 +312,101 @@ private fun TopoNode(
             Text(title, color = c.text1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle.isNotBlank()) Text(subtitle, color = c.text2, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (rateText.isNotBlank()) Text(rateText, color = accent, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun TopoUsbCard(usb: UsbDeviceInfo) {
+    val c = LocalEasyWRTColors.current
+    Surface(
+        modifier = Modifier.width(174.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = c.surface,
+        border = BorderStroke(1.dp, c.amber.copy(alpha = 0.5f))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = usb.className,
+                    color = c.amber,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (usb.speedMbps > 0.0) {
+                    val sp = if (usb.speedMbps >= 1000.0) "${(usb.speedMbps / 1000.0).toInt()} Gbps" else "${usb.speedMbps.toInt()} Mbps"
+                    Text(
+                        text = sp,
+                        color = c.blue,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = usb.name,
+                color = c.text1,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (usb.sizeBytes > 0L) {
+                Spacer(Modifier.height(5.dp))
+                val frac = (usb.usedPct / 100f).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(c.surfaceAlt, RoundedCornerShape(2.dp))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(if (usb.usedBytes > 0L) frac.coerceAtLeast(0.03f) else 0f)
+                            .height(4.dp)
+                            .background(if (usb.usedPct >= 85) c.red else c.blue, RoundedCornerShape(2.dp))
+                    )
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = if (usb.usedBytes > 0L) "${fmtBytes(usb.usedBytes)} / ${fmtBytes(usb.sizeBytes)} (${usb.usedPct}%)"
+                    else "Capacity: ${fmtBytes(usb.sizeBytes)}",
+                    color = c.text2,
+                    fontSize = 9.sp
+                )
+                if (usb.freeBytes > 0L) {
+                    Text("Free: ${fmtBytes(usb.freeBytes)}", color = c.green, fontSize = 9.sp)
+                }
+            }
+            if (usb.mounts.isNotEmpty()) {
+                val m = usb.mounts.first()
+                Text(
+                    text = "${m.mountpoint} (${m.fstype})",
+                    color = c.text3,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (usb.readBytes > 0L || usb.writtenBytes > 0L) {
+                Text(
+                    text = "R ${fmtBytes(usb.readBytes)} · W ${fmtBytes(usb.writtenBytes)}",
+                    color = c.text3,
+                    fontSize = 9.sp
+                )
+            }
+            val meta = listOfNotNull(
+                usb.block.takeIf { it.isNotBlank() }?.let { "/dev/$it" },
+                usb.maxPower.takeIf { it.isNotBlank() }
+            ).joinToString(" · ")
+            if (meta.isNotBlank()) {
+                Text(meta, color = c.text3, fontSize = 9.sp)
+            }
         }
     }
 }

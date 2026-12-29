@@ -733,6 +733,52 @@ class UbusClient(private val config: RouterConfig) {
             }
         }
 
+        // USB devices (storage, speed, mountpoints, read/write I/O, power)
+        val usbDevices = mutableListOf<UsbDeviceInfo>()
+        val usbObj = call("easywrt.storage", "usbDevices")
+        val usbArr = usbObj?.optJSONArray("devices")
+        if (usbArr != null) {
+            for (i in 0 until usbArr.length()) {
+                val u = usbArr.optJSONObject(i) ?: continue
+                val mArr = u.optJSONArray("mounts")
+                val mounts = mutableListOf<UsbMountInfo>()
+                if (mArr != null) {
+                    for (j in 0 until mArr.length()) {
+                        val m = mArr.optJSONObject(j) ?: continue
+                        mounts.add(
+                            UsbMountInfo(
+                                device = m.optString("device"),
+                                mountpoint = m.optString("mountpoint"),
+                                fstype = m.optString("fstype"),
+                                totalBytes = m.optLong("total_bytes", 0L),
+                                usedBytes = m.optLong("used_bytes", 0L),
+                                freeBytes = m.optLong("free_bytes", 0L),
+                                usedPct = m.optInt("used_pct", 0)
+                            )
+                        )
+                    }
+                }
+                usbDevices.add(
+                    UsbDeviceInfo(
+                        id = u.optString("id"),
+                        name = u.optString("name").ifBlank { "USB Device" },
+                        className = u.optString("class_name", "USB Device"),
+                        speedMbps = u.optDouble("speed_mbps", 0.0),
+                        speedLabel = u.optString("speed_label"),
+                        maxPower = u.optString("max_power"),
+                        block = u.optString("block"),
+                        sizeBytes = u.optLong("size_bytes", 0L),
+                        usedBytes = u.optLong("used_bytes", 0L),
+                        freeBytes = u.optLong("free_bytes", 0L),
+                        usedPct = u.optInt("used_pct", 0),
+                        readBytes = u.optLong("read_bytes", 0L),
+                        writtenBytes = u.optLong("written_bytes", 0L),
+                        mounts = mounts
+                    )
+                )
+            }
+        }
+
         return DashboardSnapshot(
             board = board,
             wan = wan,
@@ -753,6 +799,7 @@ class UbusClient(private val config: RouterConfig) {
             liveDevices = liveDevs,
             topApps = topApps,
             topServices = topServices.sortedByDescending { it.memBytes }.take(8),
+            usbDevices = usbDevices,
             updatedAtMs = System.currentTimeMillis()
         )
     }

@@ -209,6 +209,33 @@ data class ServiceUsage(
     val memBytes: Long = 0L
 )
 
+data class UsbMountInfo(
+    val device: String,
+    val mountpoint: String,
+    val fstype: String,
+    val totalBytes: Long = 0L,
+    val usedBytes: Long = 0L,
+    val freeBytes: Long = 0L,
+    val usedPct: Int = 0
+)
+
+data class UsbDeviceInfo(
+    val id: String,
+    val name: String,
+    val className: String = "USB Device",
+    val speedMbps: Double = 0.0,
+    val speedLabel: String = "",
+    val maxPower: String = "",
+    val block: String = "",
+    val sizeBytes: Long = 0L,
+    val usedBytes: Long = 0L,
+    val freeBytes: Long = 0L,
+    val usedPct: Int = 0,
+    val readBytes: Long = 0L,
+    val writtenBytes: Long = 0L,
+    val mounts: List<UsbMountInfo> = emptyList()
+)
+
 data class DashboardSnapshot(
     val board: BoardInfo = BoardInfo(),
     val wan: WanInfo = WanInfo(),
@@ -229,5 +256,6 @@ data class DashboardSnapshot(
     val liveDevices: List<String> = emptyList(),
     val topApps: List<Pair<String, Long>> = emptyList(),
     val topServices: List<ServiceUsage> = emptyList(),
+    val usbDevices: List<UsbDeviceInfo> = emptyList(),
     val updatedAtMs: Long = 0
 )
