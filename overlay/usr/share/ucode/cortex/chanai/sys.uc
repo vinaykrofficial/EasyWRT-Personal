@@ -356,7 +356,8 @@ export function create(opts) {
 			if (err) return { ok: false, error: `scan refused: ${err}`, unsupported: !!match(err, /not supported/i) };
 
 			const c = clock(true);
-			const end = c[0] + 15;
+			/* 5 GHz + DFS scans take longer than 15s on AP-mode radios (e.g. mt76). */
+			const end = c[0] + (length(freqs) > 14 ? 45 : 20);
 			let res = null;
 
 			while (clock(true)[0] < end) {
