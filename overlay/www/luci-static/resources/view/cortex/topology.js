@@ -400,24 +400,23 @@ return view.extend({
 
 		const usbNodes = (s.usb || []).map((u) => {
 			const sizeStr = u.size_bytes > 0 ? data.fmtBytes(u.size_bytes) : '';
-			const shortSp = u.speed_mbps >= 1000 ? `${Math.round(u.speed_mbps / 1000)}G` : u.speed_mbps > 0 ? `${u.speed_mbps}M` : '';
+			const shortSp = u.speed_mbps >= 1000 ? `${Math.round(u.speed_mbps / 1000)} Gbps` : u.speed_mbps > 0 ? `${u.speed_mbps} Mbps` : '';
 			const rows = [];
-			if (u.speed_label) rows.push([ _('Speed'), u.speed_label ]);
-			if (u.class_name) rows.push([ _('Type'), u.class_name ]);
-			if (u.size_bytes > 0) rows.push([ _('Capacity'), sizeStr ]);
-			if (u.used_bytes > 0) rows.push([ _('Used'), `${data.fmtBytes(u.used_bytes)} (${u.used_pct}%)` ]);
-			if (u.free_bytes > 0) rows.push([ _('Free'), data.fmtBytes(u.free_bytes) ]);
-			if (u.read_bytes > 0 || u.written_bytes > 0) rows.push([ _('I/O'), `R ${data.fmtBytes(u.read_bytes)} · W ${data.fmtBytes(u.written_bytes)}` ]);
-			if (u.mounts?.length) rows.push([ _('Mount'), u.mounts.map(m => `${m.mountpoint} (${m.fstype})`).join(', ') ]);
-			if (u.max_power) rows.push([ _('Power'), u.max_power ]);
-			if (u.block) rows.push([ _('Device'), `/dev/${u.block}` ]);
+			if (u.speed_label) rows.push(`${_('Speed')}: ${u.speed_label}`);
+			if (u.class_name) rows.push(`${_('Type')}: ${u.class_name}`);
+			if (u.size_bytes > 0) rows.push(`${_('Capacity')}: ${sizeStr}`);
+			if (u.used_bytes > 0) rows.push(`${_('Used')}: ${data.fmtBytes(u.used_bytes)} (${u.used_pct}%)`);
+			if (u.free_bytes > 0) rows.push(`${_('Free')}: ${data.fmtBytes(u.free_bytes)}`);
+			if (u.read_bytes > 0 || u.written_bytes > 0) rows.push(`${_('I/O')}: R ${data.fmtBytes(u.read_bytes)} · W ${data.fmtBytes(u.written_bytes)}`);
+			if (u.mounts?.length) rows.push(`${_('Mount')}: ${u.mounts.map(m => `${m.mountpoint} (${m.fstype})`).join(', ')}`);
+			if (u.max_power) rows.push(`${_('Power')}: ${u.max_power}`);
+			if (u.block) rows.push(`${_('Device')}: /dev/${u.block}`);
 			const subParts = [ shortSp, sizeStr ? (u.used_pct > 0 ? `${sizeStr} · ${u.used_pct}%` : sizeStr) : u.class_name ].filter(Boolean);
 			return {
 				id: `usb:${u.id}`,
-				glyph: u.block ? 'd-nas' : 'd-other',
+				glyph: u.block ? 'i-hard-drive' : 'i-box',
 				label: u.name || `USB ${u.id}`,
 				sub: subParts.join(' · '),
-				speed: o.speed ? shortSp : '',
 				small: true,
 				rows,
 				children: []
