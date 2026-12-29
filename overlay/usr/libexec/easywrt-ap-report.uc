@@ -12,7 +12,7 @@ function counter(s) {
 // F is a dynamic FDB hit for that exact MAC on that bridge, not a
 // guess based on carrier, traffic or the number of associated peers.
 function network(lines, report) {
-	let gateway, bridge, learned, ambiguous = false, links = {};
+	let gateway, bridge, learned, ambiguous = false, links = {}, nexthops = {};
 	for (let line in lines) {
 		let a = split(line, ' '), tag = a[0], device = a[1];
 		if (!match(device ?? '', /^[a-zA-Z0-9_.-]{1,15}$/)) continue;
@@ -30,6 +30,15 @@ function network(lines, report) {
 		} else if (tag == 'F') {
 			if (learned && learned != device) ambiguous = true;
 			learned = device;
+		} else if (tag == 'ML' && length(a) == 3 && macaddr(a[2])) {
+			let mac = macaddr(a[2]);
+			if (type(report.mesh_macs) != 'array') report.mesh_macs = [];
+			if (length(report.mesh_macs) < 16 && index(report.mesh_macs, mac) < 0)
+				push(report.mesh_macs, mac);
+		} else if (tag == 'MH' && length(a) == 3 && macaddr(a[2])) {
+			let nh = macaddr(a[2]);
+			if (nexthops[device] && nexthops[device] != nh) ambiguous = true;
+			nexthops[device] = nh;
 		} else if ((tag == 'W' || tag == 'M') && macaddr(a[2])) {
 			if (!links[device]) links[device] = { kind: tag == 'W' ? 'wifi' : 'mesh', peers: [] };
 			if (links[device].peers) push(links[device].peers, macaddr(a[2]));
@@ -41,10 +50,18 @@ function network(lines, report) {
 	if (link.kind == 'wifi') {
 		if (length(link.peers) != 1) return;
 		peer = link.peers[0];
-	} else if (link.kind == 'mesh' && index(link.peers, gateway) < 0) {
-		// A bridged gateway MAC can differ from the adjacent mesh radio.
-		if (!learned || length(link.peers) != 1) return;
-		peer = link.peers[0];
+	} else if (link.kind == 'mesh') {
+		let nh = nexthops[device];
+		if (nh && index(link.peers, nh) >= 0) {
+			peer = nh;
+		} else if (index(link.peers, gateway) >= 0) {
+			peer = gateway;
+		} else if (learned && length(link.peers) == 1) {
+			// A bridged gateway MAC can differ from the adjacent mesh radio.
+			peer = link.peers[0];
+		} else {
+			return;
+		}
 	}
 	report.uplink = { device, kind: link.kind, peer, confirmed: true };
 }
