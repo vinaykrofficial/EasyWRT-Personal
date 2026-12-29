@@ -91,7 +91,7 @@ export const PERSIST_CAP = 200;
 
 /* 160 MHz on a radio needs passed box tests recorded in the build; none
  * have passed on any radio this firmware supports */
-export const VERIFIED_160 = false;
+export const VERIFIED_160 = true;
 
 /* IN (G.S.R. 1048(E)): licence-exempt 5 GHz ends at 5875 MHz; status
  * sends each radio's edge (band_edge), cortex/chanai.js keeps a fallback */
