@@ -310,6 +310,7 @@ class UbusClient(private val config: RouterConfig) {
         val adblockStats = call("luci.adblock-lean", "get_stats")
         val mwanObj = call("mwan3", "status")
         val sqmUci = call("uci", "get", JSONObject().put("config", "sqm"))
+        val apsObj = call("easywrt.aps", "list")
         val nlbw = fetchNlbwRates()
         val liveSample = fetchLiveSample()
 
@@ -483,15 +484,54 @@ class UbusClient(private val config: RouterConfig) {
                 }
             }
         }
+        // Adopted AP MACs (primary, mesh_macs, and port MACs) should not appear as clients
+        val apMacs = mutableSetOf<String>()
+        val apsArr = apsObj?.optJSONArray("aps")
+        if (apsArr != null) {
+            for (i in 0 until apsArr.length()) {
+                val ap = apsArr.optJSONObject(i) ?: continue
+                ap.optString("mac").trim().uppercase(Locale.US).takeIf { it.isNotBlank() }?.let { apMacs.add(it) }
+                val meshArr = ap.optJSONArray("mesh_macs")
+                if (meshArr != null) {
+                    for (j in 0 until meshArr.length()) {
+                        meshArr.optString(j).trim().uppercase(Locale.US).takeIf { it.isNotBlank() }?.let { apMacs.add(it) }
+                    }
+                }
+                val pArr = ap.optJSONArray("ports")
+                if (pArr != null) {
+                    for (j in 0 until pArr.length()) {
+                        pArr.optJSONObject(j)?.optString("mac")?.trim()?.uppercase(Locale.US)?.takeIf { it.isNotBlank() }?.let { apMacs.add(it) }
+                    }
+                }
+            }
+        }
+
+        // Ignore shared wildcard ISP reverse-DNS PTR hints (same dotted FQDN across multiple MACs)
+        val hintFqdns = mutableMapOf<String, MutableSet<String>>()
+        if (hintsObj != null) {
+            val fKeys = hintsObj.keys()
+            while (fKeys.hasNext()) {
+                val mac = fKeys.next().uppercase(Locale.US)
+                val n = hintsObj.optJSONObject(mac)?.optString("name")?.trim()?.lowercase(Locale.US).orEmpty()
+                if (n.indexOf('.') > 0) {
+                    hintFqdns.getOrPut(n) { mutableSetOf() }.add(mac)
+                }
+            }
+        }
+
         val clientsByMac = mutableMapOf<String, ClientInfo>()
         if (hintsObj != null) {
             val hKeys = hintsObj.keys()
             while (hKeys.hasNext()) {
                 val mac = hKeys.next().uppercase(Locale.US)
+                if (mac in apMacs) continue
                 val h = hintsObj.optJSONObject(mac) ?: continue
                 val lease = leaseNames[mac]
                 val ip = lease?.second?.ifBlank { null } ?: h.optJSONArray("ipaddrs")?.optString(0).orEmpty()
-                val rawName = lease?.first?.ifBlank { null } ?: h.optString("name").ifBlank { ip.ifBlank { mac } }
+                val hintNameRaw = h.optString("name").trim()
+                val isSharedPtr = hintNameRaw.indexOf('.') > 0 && (hintFqdns[hintNameRaw.lowercase(Locale.US)]?.size ?: 0) > 1
+                val hintName = if (isSharedPtr) "" else hintNameRaw
+                val rawName = lease?.first?.ifBlank { null } ?: hintName.ifBlank { ip.ifBlank { mac } }
                 val wifi = wifiClientMap[mac]
                 val rate = nlbw[mac]
                 clientsByMac[mac] = ClientInfo(
@@ -513,6 +553,7 @@ class UbusClient(private val config: RouterConfig) {
         }
         // Ensure nlbw/wifi clients not in hints appear too
         for ((mac, wifi) in wifiClientMap) {
+            if (mac in apMacs) continue
             if (!clientsByMac.containsKey(mac)) {
                 val lease = leaseNames[mac]
                 val rate = nlbw[mac]
