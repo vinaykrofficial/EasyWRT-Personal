@@ -2,7 +2,7 @@
 # Run over SSH on persistent OpenWrt. No firmware or board changes.
 set -eu
 
-version=1.1.0-r46
+version=1.1.0-r47
 if [ "${1:-}" = --version ]; then
     echo "$version"
     exit 0

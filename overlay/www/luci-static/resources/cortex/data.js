@@ -1082,6 +1082,7 @@ return baseclass.extend({
 			return s ? netLabel(s.name) : null;
 		};
 		const idents = {};
+		const fdbKnown = Object.keys(d.fdb || {}).length > 0;
 		const CLIENT_GRACE = 300;
 		const nowSec = Number.isFinite(+d.ident?.now) ? +d.ident.now : Date.now() / 1000;
 
@@ -1119,9 +1120,13 @@ return baseclass.extend({
 			c.dev = c.gateway ? null : this.devOf(id);
 			/* Local model evidence is available even with remote images disabled. */
 			c.display = clientDisplay(id, c.name, product, c.ipaddrs[0] || mac);
+			const fdbActive = !!port && !(port.age > CLIENT_GRACE);
 			const seenAt = +id?.last_seen;
 			const recent = seenAt > 0 && nowSec >= seenAt && nowSec - seenAt <= CLIENT_GRACE;
-			c.online = !!(c.wireless || c.seen || recent || (c.lease && (c.lease.expires == null || c.lease.expires > 0)));
+			const leaseValid = !!(c.lease && (c.lease.expires == null || c.lease.expires > 0));
+			c.online = fdbKnown
+				? !!(c.wireless || fdbActive || recent)
+				: !!(c.wireless || c.seen || recent || leaseValid);
 
 			if (c.wireless) {
 				const s = c.wireless.sta;
